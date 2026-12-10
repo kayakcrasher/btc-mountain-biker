@@ -12,10 +12,14 @@
   let bikerProgress = 0;
   let dir = 1;
 
-  const BINANCE_API = 'https://api.binance.com/api/v3/klines';
-  const SYMBOL = 'BTCUSDT';
-  const INTERVAL = '1m';
-  const LIMIT = 100;
+  // ---- API fallback chain ----
+  const BINANCE_BASES = [
+    'https://api.binance.com',
+    'https://api1.binance.com',
+    'https://api-gcp.binance.com',
+    'https://data-api.binance.vision',
+    'https://api.binance.us'
+  ];
 
   function mockData() {
     const steps = 45;
@@ -28,7 +32,6 @@
     ];
     while (mods.length < steps) mods.push(0.2 + Math.sin(mods.length) * 0.1);
     mods.length = steps;
-
     const minM = Math.min(...mods);
     const range = Math.max(...mods) - minM || 1;
     const out = [];
@@ -64,26 +67,88 @@
     return out;
   }
 
-  async function fetchBTCData() {
-    try {
-      const res = await fetch(
-        `${BINANCE_API}?symbol=${SYMBOL}&interval=${INTERVAL}&limit=${LIMIT}`
-      );
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      const prices = data.map(c => parseFloat(c[4])).filter(p => !isNaN(p));
-      if (prices.length < 2) throw new Error('not enough data');
-      points = buildPointsFromPrices(prices);
-      dataReady = true;
-      return true;
-    } catch (err) {
-      console.warn('Live data failed, using mock:', err.message);
-      if (!dataReady) {
-        points = mockData();
-        dataReady = true;
+  // Source 1..N: Binance mirrors (1m klines, close prices)
+  async function tryBinance() {
+    for (const base of BINANCE_BASES) {
+      try {
+        const url = `${base}/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=100`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length < 2) throw new Error('bad payload');
+        const prices = data.map(c => parseFloat(c[4])).filter(p => !isNaN(p));
+        if (prices.length < 2) throw new Error('no prices');
+        console.log('data source: binance', base);
+        return buildPointsFromPrices(prices);
+      } catch (e) {
+        console.warn('binance failed:', base, e.message);
       }
-      return false;
     }
+    return null;
+  }
+
+  // Source N+1: Coinbase spot (single latest price — used as flat-ish ridge fallback)
+  async function tryCoinbase() {
+    try {
+      const url = 'https://api.coinbase.com/v2/prices/BTC-USD/spot';
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const spot = parseFloat(json?.data?.amount);
+      if (isNaN(spot)) throw new Error('bad spot');
+      // Build a synthetic gentle ridge around the spot price so the biker still moves.
+      const prices = [];
+      const n = 60;
+      for (let i = 0; i < n; i++) {
+        const wobble = Math.sin(i * 0.35) * 0.004 + Math.cos(i * 0.17) * 0.002;
+        prices.push(spot * (1 + wobble));
+      }
+      console.log('data source: coinbase spot', spot);
+      return buildPointsFromPrices(prices);
+    } catch (e) {
+      console.warn('coinbase failed:', e.message);
+      return null;
+    }
+  }
+
+  // Source N+2: CoinGecko (simple price — same synthetic-ridge trick)
+  async function tryCoinGecko() {
+    try {
+      const url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const spot = parseFloat(json?.bitcoin?.usd);
+      if (isNaN(spot)) throw new Error('bad price');
+      const prices = [];
+      const n = 60;
+      for (let i = 0; i < n; i++) {
+        const wobble = Math.sin(i * 0.31) * 0.005 + Math.cos(i * 0.13) * 0.003;
+        prices.push(spot * (1 + wobble));
+      }
+      console.log('data source: coingecko', spot);
+      return buildPointsFromPrices(prices);
+    } catch (e) {
+      console.warn('coingecko failed:', e.message);
+      return null;
+    }
+  }
+
+  // Master fetch: tries chain in order, never throws, always ends with mock.
+  async function fetchBTCData() {
+    if (dataReady) {
+      // Silent refresh attempt; keep old points if all fail.
+      const fresh = (await tryBinance()) || (await tryCoinbase()) || (await tryCoinGecko());
+      if (fresh) points = fresh;
+      return !!fresh;
+    }
+    points =
+      (await tryBinance()) ||
+      (await tryCoinbase()) ||
+      (await tryCoinGecko()) ||
+      mockData();
+    dataReady = true;
+    return true;
   }
 
   function drawBackground() {
@@ -306,8 +371,6 @@
   fetchBTCData().then(() => {
     render();
     animate();
-    setInterval(async () => {
-      await fetchBTCData();
-    }, 60000);
+    setInterval(fetchBTCData, 60000);
   });
 })();
