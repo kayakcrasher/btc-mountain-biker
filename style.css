@@ -1,157 +1,23 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  background: #040b12;
-  background-image: radial-gradient(ellipse at 50% 0%, #14314a 0%, #081624 60%, #040b12 100%);
-  min-height: 100vh;
-  font-family: system-ui, -apple-system, sans-serif;
-  padding: 12px;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-}
-.chart-card {
-  background: #0c2136;
-  padding: 16px;
-  border-radius: 24px;
-  width: 100%;
-  max-width: 1200px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(120, 190, 255, 0.1);
-}
-
-/* FORCE the price banner to work */
-.price-banner {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: wrap !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  background: #071522 !important;
-  border: 1px solid #1a3a55 !important;
-  border-radius: 12px !important;
-  padding: 12px 16px !important;
-  margin-bottom: 16px !important;
-  width: 100% !important;
-}
-.price-label {
-  color: #8fc4ea !important;
-  font-size: 0.85rem !important;
-  font-weight: 700 !important;
-}
-.price-value {
-  color: #ffffff !important;
-  font-size: 1.6rem !important;
-  font-weight: 800 !important;
-}
-.price-change {
-  font-size: 0.9rem !important;
-  font-weight: 700 !important;
-}
-.price-change.up { color: #5dffb0 !important; }
-.price-change.down { color: #ff7a94 !important; }
-.price-live { display: none !important; }
-
-/* NEWS TICKER */
-.news-ticker {
-  display: flex !important;
-  align-items: center !important;
-  background: #071522 !important;
-  border: 1px solid #1a3a55 !important;
-  border-radius: 12px !important;
-  padding: 8px 12px !important;
-  margin-bottom: 12px !important;
-  width: 100% !important;
-  overflow: hidden !important;
-}
-.ticker-label {
-  color: #9fd2ff !important;
-  font-size: 0.75rem !important;
-  font-weight: 800 !important;
-  margin-right: 12px !important;
-}
-.ticker-track {
-  flex: 1 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-}
-.ticker-item {
-  color: #c8e0f5 !important;
-  font-size: 0.85rem !important;
-  display: inline-block !important;
-  padding-right: 40px !important;
-  animation: ticker-scroll 60s linear infinite !important;
-}
-@keyframes ticker-scroll {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-100%); }
-}
-
-/* CANVAS */
-canvas {
-  display: block !important;
-  width: 100% !important;
-  height: auto !important;
-  border-radius: 12px !important;
-  background: #071522 !important;
-  margin-bottom: 12px !important;
-}
-
-/* CAPTION */
-.caption {
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  margin-bottom: 16px !important;
-  padding: 0 4px !important;
-}
-.btc-badge {
-  background: #f7931a !important;
-  color: #000 !important;
-  font-weight: 800 !important;
-  padding: 4px 10px !important;
-  border-radius: 6px !important;
-  font-size: 0.75rem !important;
-}
-.trail-tag {
-  color: #7fb4de !important;
-  font-size: 0.8rem !important;
-}
-
-/* LIQUIDATIONS */
-.liq-heatmap {
-  display: flex !important;
-  align-items: center !important;
-  background: #071522 !important;
-  border: 1px solid #1a3a55 !important;
-  border-radius: 12px !important;
-  padding: 12px !important;
-  width: 100% !important;
-}
-.liq-label {
-  color: #ff9a76 !important;
-  font-size: 0.75rem !important;
-  font-weight: 800 !important;
-  margin-right: 12px !important;
-}
-.liq-track {
-  flex: 1 !important;
-  display: flex !important;
-  gap: 2px !important;
-  height: 30px !important;
-  align-items: flex-end !important;
-}
-.liq-bar {
-  flex: 1 !important;
-  min-width: 4px !important;
-  border-radius: 2px 2px 0 0 !important;
-}
-.liq-bar.long { background: #ff4d6a !important; }
-.liq-bar.short { background: #4dff9a !important; }
-.liq-empty { color: #4d7a99 !important; font-size: 0.75rem !important; }
-.liq-summary {
-  color: #8fc4ea !important;
-  font-size: 0.7rem !important;
-  font-weight: 700 !important;
-  text-align: right !important;
-  margin-left: 12px !important;
-}
+body { background: #040b12; color: #fff; font-family: system-ui, sans-serif; padding: 12px; display: flex; justify-content: center; }
+.chart-card { background: #0c2136; padding: 16px; border-radius: 24px; width: 100%; max-width: 1200px; border: 1px solid #1a3a55; }
+.price-banner { display: flex; align-items: center; gap: 15px; background: #071522; border: 1px solid #1a3a55; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; }
+.price-label { color: #8fc4ea; font-weight: bold; }
+.price-value { font-size: 1.8rem; font-weight: 800; color: #fff; }
+.price-change.up { color: #5dffb0; }
+.price-change.down { color: #ff7a94; }
+.news-ticker { display: flex; align-items: center; background: #071522; border: 1px solid #1a3a55; padding: 8px 12px; border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+.ticker-label { color: #9fd2ff; font-weight: 800; font-size: 0.8rem; margin-right: 12px; }
+.ticker-track { flex: 1; white-space: nowrap; }
+.ticker-item { color: #c8e0f5; display: inline-block; padding-right: 40px; }
+canvas { width: 100%; height: auto; border-radius: 12px; background: #071522; margin-bottom: 12px; }
+.caption { display: flex; justify-content: space-between; margin-bottom: 16px; }
+.btc-badge { background: #f7931a; color: #000; font-weight: 800; padding: 4px 10px; border-radius: 6px; }
+.trail-tag { color: #7fb4de; }
+.liq-heatmap { display: flex; align-items: center; background: #071522; border: 1px solid #1a3a55; padding: 12px; border-radius: 12px; }
+.liq-label { color: #ff9a76; font-weight: 800; margin-right: 12px; }
+.liq-track { flex: 1; display: flex; gap: 2px; height: 30px; align-items: flex-end; }
+.liq-bar.long { background: #ff4d6a; }
+.liq-bar.short { background: #4dff9a; }
+.liq-bar { flex: 1; min-width: 4px; border-radius: 2px 2px 0 0; }
+.liq-summary { color: #8fc4ea; margin-left: 12px; text-align: right; font-size: 0.8rem; }
