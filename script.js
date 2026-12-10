@@ -7,12 +7,17 @@
   const baseY = h - 70;
   const peakHeight = 210;
 
-  let points = [];
+  // Full OHLC candles, not just close
+  let candles = [];        // [{ o, h, l, c, t }]
   let dataReady = false;
   let bikerProgress = 0;
   let dir = 1;
 
-  // ---- API fallback chain ----
+  // Rolling price range so the mountain stops reshaping every refresh
+  let priceMin = null;
+  let priceMax = null;
+  const RANGE_PAD = 0.004; // 0.4% padding above/below
+
   const BINANCE_BASES = [
     'https://api.binance.com',
     'https://api1.binance.com',
@@ -21,65 +26,48 @@
     'https://api.binance.us'
   ];
 
-  function mockData() {
-    const steps = 45;
-    const mods = [
-      0.10,0.25,0.40,0.55,0.85,1.00,0.92,0.70,0.45,0.30,
-      0.35,0.55,0.75,0.95,0.80,0.65,0.50,0.40,0.55,0.70,
-      0.90,0.78,0.62,0.45,0.30,0.25,0.40,0.60,0.85,0.98,
-      0.82,0.68,0.52,0.38,0.28,0.22,0.15,0.28,0.45,0.65,
-      0.80,0.70,0.55,0.42,0.30
-    ];
-    while (mods.length < steps) mods.push(0.2 + Math.sin(mods.length) * 0.1);
-    mods.length = steps;
-    const minM = Math.min(...mods);
-    const range = Math.max(...mods) - minM || 1;
-    const out = [];
-    for (let i = 0; i < steps; i++) {
-      let norm = (mods[i] - minM) / range;
-      norm += Math.sin(i * 1.7) * 0.06 + Math.cos(i * 0.9) * 0.04;
-      norm = Math.min(1, Math.max(0.12, norm));
-      out.push({
-        x: marginX + (i / (steps - 1)) * (w - 2 * marginX),
-        y: baseY - norm * peakHeight,
-        norm
-      });
-    }
-    return out;
-  }
-
-  function buildPointsFromPrices(prices) {
-    if (!prices || prices.length < 2) return mockData();
-    const minP = Math.min(...prices);
-    const maxP = Math.max(...prices);
-    const range = maxP - minP || 1;
-    const n = prices.length;
+  // ---------- mock fallback (OHLC-shaped) ----------
+  function mockCandles() {
+    const n = 60;
+    const base = 67000;
     const out = [];
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const norm = (prices[i] - minP) / range;
-      out.push({
-        x: marginX + t * (w - 2 * marginX),
-        y: baseY - norm * peakHeight,
-        norm
-      });
+      const drift = Math.sin(i * 0.4) * 0.008 + Math.cos(i * 0.17) * 0.004;
+      const o = base * (1 + drift);
+      const c = base * (1 + drift + Math.sin(i * 0.9) * 0.002);
+      const hi = Math.max(o, c) * (1 + Math.abs(Math.sin(i * 1.3)) * 0.003);
+      const lo = Math.min(o, c) * (1 - Math.abs(Math.cos(i * 1.1)) * 0.003);
+      out.push({ o, h: hi, l: lo, c, t: i });
     }
     return out;
   }
 
-  // Source 1..N: Binance mirrors (1m klines, close prices)
+  // ---------- parse Binance klines into OHLC ----------
+  function parseKlines(data) {
+    const out = [];
+    for (const k of data) {
+      const o = parseFloat(k[1]);
+      const hi = parseFloat(k[2]);
+      const lo = parseFloat(k[3]);
+      const c = parseFloat(k[4]);
+      if ([o, hi, lo, c].some(v => isNaN(v))) continue;
+      out.push({ o, h: hi, l: lo, c, t: k[0] });
+    }
+    return out;
+  }
+
   async function tryBinance() {
     for (const base of BINANCE_BASES) {
       try {
         const url = `${base}/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=100`;
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        if (!Array.isArray(data) || data.length < 2) throw new Error('bad payload');
-        const prices = data.map(c => parseFloat(c[4])).filter(p => !isNaN(p));
-        if (prices.length < 2) throw new Error('no prices');
-        console.log('data source: binance', base);
-        return buildPointsFromPrices(prices);
+        const json = await res.json();
+        if (!Array.isArray(json) || json.length < 2) throw new Error('bad payload');
+        const parsed = parseKlines(json);
+        if (parsed.length < 2) throw new Error('no candles');
+        console.log('OHLC source: binance', base, parsed.length, 'candles');
+        return parsed;
       } catch (e) {
         console.warn('binance failed:', base, e.message);
       }
@@ -87,68 +75,104 @@
     return null;
   }
 
-  // Source N+1: Coinbase spot (single latest price — used as flat-ish ridge fallback)
-  async function tryCoinbase() {
-    try {
-      const url = 'https://api.coinbase.com/v2/prices/BTC-USD/spot';
-      const res = await fetch(url, { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const json = await res.json();
-      const spot = parseFloat(json?.data?.amount);
-      if (isNaN(spot)) throw new Error('bad spot');
-      // Build a synthetic gentle ridge around the spot price so the biker still moves.
-      const prices = [];
-      const n = 60;
-      for (let i = 0; i < n; i++) {
-        const wobble = Math.sin(i * 0.35) * 0.004 + Math.cos(i * 0.17) * 0.002;
-        prices.push(spot * (1 + wobble));
-      }
-      console.log('data source: coinbase spot', spot);
-      return buildPointsFromPrices(prices);
-    } catch (e) {
-      console.warn('coinbase failed:', e.message);
-      return null;
-    }
-  }
-
-  // Source N+2: CoinGecko (simple price — same synthetic-ridge trick)
-  async function tryCoinGecko() {
-    try {
-      const url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
-      const res = await fetch(url, { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const json = await res.json();
-      const spot = parseFloat(json?.bitcoin?.usd);
-      if (isNaN(spot)) throw new Error('bad price');
-      const prices = [];
-      const n = 60;
-      for (let i = 0; i < n; i++) {
-        const wobble = Math.sin(i * 0.31) * 0.005 + Math.cos(i * 0.13) * 0.003;
-        prices.push(spot * (1 + wobble));
-      }
-      console.log('data source: coingecko', spot);
-      return buildPointsFromPrices(prices);
-    } catch (e) {
-      console.warn('coingecko failed:', e.message);
-      return null;
-    }
-  }
-
-  // Master fetch: tries chain in order, never throws, always ends with mock.
   async function fetchBTCData() {
-    if (dataReady) {
-      // Silent refresh attempt; keep old points if all fail.
-      const fresh = (await tryBinance()) || (await tryCoinbase()) || (await tryCoinGecko());
-      if (fresh) points = fresh;
-      return !!fresh;
+    const fresh = await tryBinance();
+    if (fresh) {
+      candles = fresh;
+    } else if (!dataReady) {
+      candles = mockCandles();
+      console.warn('using mock OHLC fallback');
     }
-    points =
-      (await tryBinance()) ||
-      (await tryCoinbase()) ||
-      (await tryCoinGecko()) ||
-      mockData();
     dataReady = true;
-    return true;
+
+    // Update rolling price range from true highs/lows
+    if (candles.length) {
+      const lo = Math.min(...candles.map(c => c.l));
+      const hi = Math.max(...candles.map(c => c.h));
+      if (priceMin === null || lo < priceMin) priceMin = lo;
+      if (priceMax === null || hi > priceMax) priceMax = hi;
+      // Apply padding once
+      const pad = (priceMax - priceMin) * RANGE_PAD || 1;
+      priceMin -= pad;
+      priceMax += pad;
+    }
+    return !!fresh;
+  }
+
+  // ---------- map price → y ----------
+  function priceToY(price) {
+    if (priceMax === null || priceMin === null) return baseY;
+    const norm = (price - priceMin) / (priceMax - priceMin || 1);
+    return baseY - norm * peakHeight;
+  }
+
+  // ---------- draw mountain as OHLC silhouette ----------
+  function drawMountainRange() {
+    if (!candles.length) return;
+
+    const n = candles.length;
+    const stepX = (w - 2 * marginX) / (n - 1);
+
+    // 1) fill under the high-wick envelope (the "mountain body")
+    ctx.beginPath();
+    ctx.moveTo(marginX, baseY + 5);
+    for (let i = 0; i < n; i++) {
+      const x = marginX + i * stepX;
+      ctx.lineTo(x, priceToY(candles[i].h));
+    }
+    ctx.lineTo(marginX + (n - 1) * stepX, baseY + 5);
+    ctx.closePath();
+
+    const mg = ctx.createLinearGradient(0, 100, 0, h - 50);
+    mg.addColorStop(0, '#3f5e72');
+    mg.addColorStop(0.6, '#1f3a4b');
+    mg.addColorStop(1, '#0e1f2c');
+    ctx.fillStyle = mg;
+    ctx.fill();
+
+    // 2) high-wick ridge line (glowing edge)
+    ctx.save();
+    ctx.shadowColor = '#aad0f0';
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = '#b0d0e8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = marginX + i * stepX;
+      const y = priceToY(candles[i].h);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 3) per-candle wick (low → high) + body (open → close) as subtle candle texture
+    const bodyW = Math.max(1.5, stepX * 0.55);
+    for (let i = 0; i < n; i++) {
+      const c = candles[i];
+      const x = marginX + i * stepX;
+
+      const yH = priceToY(c.h);
+      const yL = priceToY(c.l);
+      const yO = priceToY(c.o);
+      const yC = priceToY(c.c);
+
+      // wick
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(170, 210, 240, 0.25)';
+      ctx.lineWidth = 0.8;
+      ctx.moveTo(x, yH);
+      ctx.lineTo(x, yL);
+      ctx.stroke();
+
+      // body
+      const top = Math.min(yO, yC);
+      const bot = Math.max(yO, yC);
+      const bodyH = Math.max(1, bot - top);
+      ctx.fillStyle = c.c >= c.o
+        ? 'rgba(80, 200, 140, 0.45)'
+        : 'rgba(230, 90, 90, 0.45)';
+      ctx.fillRect(x - bodyW / 2, top, bodyW, bodyH);
+    }
   }
 
   function drawBackground() {
@@ -175,53 +199,6 @@
     ctx.fillRect(w * 0.7, 0, 200, 200);
   }
 
-  function drawMountainRange() {
-    if (!points.length) return;
-
-    ctx.beginPath();
-    ctx.moveTo(marginX - 20, baseY + 15);
-    for (let i = 0; i < points.length; i++) {
-      ctx.lineTo(points[i].x, points[i].y + 18 + Math.sin(i * 0.7) * 12);
-    }
-    ctx.lineTo(w - marginX + 20, baseY + 20);
-    ctx.lineTo(w - marginX + 20, h);
-    ctx.lineTo(marginX - 20, h);
-    ctx.closePath();
-    ctx.fillStyle = '#1e3345';
-    ctx.fill();
-    ctx.strokeStyle = '#2e4a5c';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(marginX, baseY + 5);
-    for (const p of points) ctx.lineTo(p.x, p.y);
-    ctx.lineTo(w - marginX, baseY + 5);
-    ctx.lineTo(w - marginX, h);
-    ctx.lineTo(marginX, h);
-    ctx.closePath();
-
-    const mg = ctx.createLinearGradient(0, 100, 0, h - 50);
-    mg.addColorStop(0, '#3f5e72');
-    mg.addColorStop(0.6, '#1f3a4b');
-    mg.addColorStop(1, '#0e1f2c');
-    ctx.fillStyle = mg;
-    ctx.fill();
-    ctx.strokeStyle = '#7a9eb3';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    ctx.save();
-    ctx.shadowColor = '#aad0f0';
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#b0d0e8';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    ctx.stroke();
-    ctx.restore();
-  }
-
   function drawBaseDetails() {
     for (let x = marginX - 10; x < w - marginX + 30; x += 22) {
       ctx.beginPath();
@@ -243,18 +220,25 @@
     ctx.restore();
   }
 
+  // Biker rides along the HIGH-WICK ridge (the mountain silhouette)
   function drawBiker(t) {
-    if (!points.length) return;
+    if (!candles.length) return;
     t = Math.min(1, Math.max(0, t));
-    const total = points.length - 1;
-    const seg = t * total;
-    const idx = Math.min(total - 1, Math.floor(seg));
+    const n = candles.length;
+    const seg = t * (n - 1);
+    const idx = Math.min(n - 2, Math.floor(seg));
     const frac = seg - idx;
-    const p1 = points[idx];
-    const p2 = points[idx + 1] || points[idx];
-    const x = p1.x + (p2.x - p1.x) * frac;
-    const y = p1.y + (p2.y - p1.y) * frac;
-    const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    const stepX = (w - 2 * marginX) / (n - 1);
+
+    const x1 = marginX + idx * stepX;
+    const x2 = marginX + (idx + 1) * stepX;
+    const x = x1 + (x2 - x1) * frac;
+
+    const y1 = priceToY(candles[idx].h);
+    const y2 = priceToY(candles[idx + 1].h);
+    const y = y1 + (y2 - y1) * frac;
+
+    const angle = Math.atan2(y2 - y1, x2 - x1);
     const tilt = Math.max(-0.4, Math.min(0.4, angle * 0.6));
 
     ctx.save();
