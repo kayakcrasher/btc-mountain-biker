@@ -8,7 +8,10 @@
 </head>
 <body>
   <canvas id="fireworksOverlay" style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;"></canvas>
+
   <div class="chart-card">
+    
+    <!-- Ticker -->
     <div id="news-ticker" class="news-ticker">
       <span class="ticker-label">📰 NEWS</span>
       <div class="ticker-track" id="ticker-track">
@@ -16,25 +19,32 @@
       </div>
     </div>
 
+    <!-- Price Banner -->
     <div class="price-banner" id="price-banner">
       <span class="price-label">₿ BTC / USD</span>
-      <span class="price-value" id="price-value">—</span>
+      <span class="price-value" id="price-value">$—</span>
       <span class="price-change" id="price-change"></span>
       <span class="price-live" id="price-live">● LIVE</span>
     </div>
 
+    <!-- Main Chart -->
     <canvas id="mountainChart" width="1400" height="700"></canvas>
+    
+    <!-- Bottom Caption -->
     <div class="caption">
       <span class="btc-badge">₿ BTC / USD</span>
-      <span class="trail-tag">⛰️ mountain biker · live mock</span>
+      <span class="trail-tag">⛰️ mountain biker</span>
     </div>
+
+    <!-- Liquidation Heatmap -->
     <div id="liq-heatmap" class="liq-heatmap">
-      <div class="liq-label">🔥 LIQUIDATIONS</div>
+      <div class="liq-label">🔥 LIQ</div>
       <div class="liq-track" id="liq-track">
-        <div class="liq-empty">waiting for liquidation data…</div>
+        <div class="liq-empty">waiting…</div>
       </div>
       <div class="liq-summary" id="liq-summary"></div>
     </div>
+
   </div>
   <script src="script.js"></script>
 </body>

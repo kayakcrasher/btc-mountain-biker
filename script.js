@@ -277,7 +277,7 @@
     ctx.stroke();
 
     // ----- CANDLES (bigger, brighter, glowing) -----
-    const candleW = Math.max(5, stepX * 0.62);
+    const candleW = Math.max(8, stepX * 0.85);
     for (let i = 0; i < n; i++) {
       const c = candles[i];
       const x = marginX + i * stepX;

@@ -233,3 +233,32 @@ canvas {
 }
 .liq-summary .pain   { color: #ff7a94; }
 .liq-summary .squeeze { color: #5dffb0; }
+
+/* Force price banner to look good on mobile */
+.price-banner {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  padding: 16px !important;
+  margin-bottom: 16px !important;
+}
+.price-value {
+  font-size: 1.6rem !important; /* Slightly smaller for mobile fit */
+}
+.price-live {
+  display: none; /* Hide the live badge on narrow screens to save space */
+}
+@media (min-width: 500px) {
+  .price-live { display: block; }
+}
+
+/* Fix the overlap with the orange badge at the bottom */
+.caption {
+  margin-bottom: 20px !important;
+}
+.btc-badge {
+  padding: 6px 12px !important;
+  font-size: 0.8rem !important;
+}
