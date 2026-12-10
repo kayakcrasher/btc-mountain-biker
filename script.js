@@ -24,7 +24,6 @@
     'https://api.binance.us'
   ];
 
-  // ---------- data helpers ----------
   function parseBinanceKlines(data) {
     const out = [];
     for (const k of data) {
@@ -72,11 +71,8 @@
         if (!Array.isArray(json) || json.length < 2) throw new Error('bad payload');
         const parsed = parseBinanceKlines(json);
         if (parsed.length < 2) throw new Error('no candles');
-        console.log('✅ source: binance', base, parsed.length, 'candles');
         return parsed;
-      } catch (e) {
-        console.warn('❌ binance failed:', base, e.message);
-      }
+      } catch (e) { /* silent fallback */ }
     }
     return null;
   }
@@ -88,55 +84,19 @@
       const json = await res.json();
       const spot = parseFloat(json?.data?.amount);
       if (isNaN(spot)) throw new Error('bad spot');
-      console.log('✅ source: coinbase spot', spot);
       return synthFromSpot(spot, 60);
-    } catch (e) {
-      console.warn('❌ coinbase failed:', e.message);
-      return null;
-    }
-  }
-
-  async function tryBiquote() {
-    try {
-      if (typeof Biquote === 'undefined') {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement('script');
-          s.src = 'https://unpkg.com/biquote@0.3.0/dist/biquote.min.js';
-          s.onload = resolve;
-          s.onerror = () => reject(new Error('CDN load failed'));
-          document.head.appendChild(s);
-        });
-      }
-      const bq = new Biquote();
-      const bars = await bq.ohlc('BTCUSD', { interval: '1m', limit: 100 });
-      if (!bars || bars.length < 2) throw new Error('no bars');
-      const out = bars.map(b => ({
-        o: b.open, h: b.high, l: b.low, c: b.close, t: b.timestamp
-      }));
-      console.log('✅ source: biquote', out.length, 'bars');
-      return out;
-    } catch (e) {
-      console.warn('❌ biquote failed:', e.message);
-      return null;
-    }
+    } catch (e) { return null; }
   }
 
   async function tryCoinGecko() {
     try {
-      const res = await fetch(
-        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd',
-        { cache: 'no-store' }
-      );
+      const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const json = await res.json();
       const spot = parseFloat(json?.bitcoin?.usd);
       if (isNaN(spot)) throw new Error('bad price');
-      console.log('✅ source: coingecko spot', spot);
       return synthFromSpot(spot, 60);
-    } catch (e) {
-      console.warn('❌ coingecko failed:', e.message);
-      return null;
-    }
+    } catch (e) { return null; }
   }
 
   async function fetchBTCData() {
@@ -145,12 +105,7 @@
       if (fresh) { candles = fresh; updateRange(); }
       return !!fresh;
     }
-    candles =
-      (await tryBinance()) ||
-      (await tryCoinbase()) ||
-      (await tryBiquote()) ||
-      (await tryCoinGecko()) ||
-      mockCandles();
+    candles = (await tryBinance()) || (await tryCoinbase()) || (await tryCoinGecko()) || mockCandles();
     updateRange();
     dataReady = true;
     return true;
@@ -173,9 +128,7 @@
     return baseY - norm * peakHeight;
   }
 
-  // ---------- drawing ----------
   function drawBackground() {
-    // deep blue night sky
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, '#050f1a');
     sky.addColorStop(0.35, '#0a1f33');
@@ -184,7 +137,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // stars
     for (let i = 0; i < 160; i++) {
       const sx = (i * 97 + 31) % w;
       const sy = (i * 53 + 17) % (h * 0.55);
@@ -195,7 +147,6 @@
       ctx.fill();
     }
 
-    // moon glow
     const moon = ctx.createRadialGradient(w * 0.84, h * 0.12, 6, w * 0.84, h * 0.12, 140);
     moon.addColorStop(0, 'rgba(200, 230, 255, 0.28)');
     moon.addColorStop(0.4, 'rgba(120, 180, 255, 0.10)');
@@ -203,7 +154,6 @@
     ctx.fillStyle = moon;
     ctx.fillRect(w * 0.84 - 160, h * 0.12 - 160, 320, 320);
 
-    // moon disc
     ctx.beginPath();
     ctx.arc(w * 0.84, h * 0.12, 18, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(230, 240, 255, 0.9)';
@@ -218,7 +168,6 @@
     const n = candles.length;
     const stepX = (w - 2 * marginX) / (n - 1);
 
-    // ----- background ridge (offset silhouette) -----
     ctx.beginPath();
     ctx.moveTo(marginX - 30, baseY + 20);
     for (let i = 0; i < n; i++) {
@@ -232,7 +181,6 @@
     ctx.fillStyle = 'rgba(10, 30, 48, 0.9)';
     ctx.fill();
 
-    // ----- main mountain fill (under high-wick envelope) -----
     ctx.beginPath();
     ctx.moveTo(marginX, baseY + 5);
     for (let i = 0; i < n; i++) {
@@ -249,7 +197,6 @@
     ctx.fillStyle = bodyGrad;
     ctx.fill();
 
-    // ----- glowing ridge line (the silhouette) -----
     ctx.save();
     ctx.shadowColor = 'rgba(120, 200, 255, 0.9)';
     ctx.shadowBlur = 18;
@@ -265,7 +212,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // thin bright core on top of the glow
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = marginX + i * stepX;
@@ -276,7 +222,7 @@
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    // ----- CANDLES (bigger, brighter, glowing) -----
+    // MUCH THICKER CANDLES
     const candleW = Math.max(8, stepX * 0.85);
     for (let i = 0; i < n; i++) {
       const c = candles[i];
@@ -287,35 +233,25 @@
       const yC = priceToY(c.c);
       const isUp = c.c >= c.o;
 
-      // wick — glowing line
       ctx.save();
-      ctx.shadowColor = isUp
-        ? 'rgba(80, 255, 170, 0.7)'
-        : 'rgba(255, 110, 130, 0.7)';
+      ctx.shadowColor = isUp ? 'rgba(80, 255, 170, 0.7)' : 'rgba(255, 110, 130, 0.7)';
       ctx.shadowBlur = 8;
-      ctx.strokeStyle = isUp
-        ? 'rgba(160, 255, 200, 0.85)'
-        : 'rgba(255, 170, 190, 0.85)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isUp ? 'rgba(160, 255, 200, 0.85)' : 'rgba(255, 170, 190, 0.85)';
+      ctx.lineWidth = 3.0; // Thicker wick
       ctx.beginPath();
       ctx.moveTo(x, yH);
       ctx.lineTo(x, yL);
       ctx.stroke();
       ctx.restore();
 
-      // candle body
       const top = Math.min(yO, yC);
       const bot = Math.max(yO, yC);
-      const bodyH = Math.max(3, bot - top);
+      const bodyH = Math.max(4, bot - top); // thicker body minimum
 
-      // body glow
       ctx.save();
-      ctx.shadowColor = isUp
-        ? 'rgba(50, 230, 150, 0.8)'
-        : 'rgba(255, 80, 110, 0.8)';
+      ctx.shadowColor = isUp ? 'rgba(50, 230, 150, 0.8)' : 'rgba(255, 80, 110, 0.8)';
       ctx.shadowBlur = 12;
 
-      // body gradient
       const bodyG = ctx.createLinearGradient(0, top, 0, top + bodyH);
       if (isUp) {
         bodyG.addColorStop(0, '#7dffb8');
@@ -329,25 +265,13 @@
       ctx.fillStyle = bodyG;
       ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
 
-      // bright top cap
       ctx.restore();
-      ctx.fillStyle = isUp
-        ? 'rgba(220, 255, 235, 0.9)'
-        : 'rgba(255, 220, 230, 0.9)';
-      ctx.fillRect(x - candleW / 2, top, candleW, 1.5);
+      ctx.fillStyle = isUp ? 'rgba(220, 255, 235, 0.9)' : 'rgba(255, 220, 230, 0.9)';
+      ctx.fillRect(x - candleW / 2, top, candleW, 2);
     }
-
-    // ----- horizon line at base -----
-    const horizon = ctx.createLinearGradient(0, 0, w, 0);
-    horizon.addColorStop(0, 'rgba(80, 160, 220, 0)');
-    horizon.addColorStop(0.5, 'rgba(120, 200, 255, 0.5)');
-    horizon.addColorStop(1, 'rgba(80, 160, 220, 0)');
-    ctx.fillStyle = horizon;
-    ctx.fillRect(marginX, baseY + 2, w - 2 * marginX, 1.5);
   }
 
   function drawBaseDetails() {
-    // pine trees
     for (let x = marginX - 10; x < w - marginX + 30; x += 26) {
       const th = 14 + ((x * 7) % 10);
       ctx.beginPath();
@@ -361,7 +285,6 @@
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    // base dashed line
     ctx.save();
     ctx.setLineDash([8, 10]);
     ctx.strokeStyle = 'rgba(100, 180, 240, 0.35)';
@@ -394,7 +317,6 @@
 
     ctx.save();
     ctx.translate(x, y - 12);
-    // shadow under bike
     ctx.beginPath();
     ctx.ellipse(0, 12, 20, 7, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
@@ -405,7 +327,6 @@
     ctx.shadowBlur = 10;
     ctx.shadowOffsetY = 2;
 
-    // wheels
     [-16, 16].forEach(wx => {
       ctx.beginPath();
       ctx.ellipse(wx, 2, 9, 9, 0, 0, Math.PI * 2);
@@ -418,7 +339,6 @@
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
 
-    // frame
     ctx.beginPath();
     ctx.moveTo(-16, 2);
     ctx.lineTo(0, -14);
@@ -430,13 +350,11 @@
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // seat
     ctx.beginPath();
     ctx.ellipse(-2, -17, 8, 4.5, 0.2, 0, Math.PI * 2);
     ctx.fillStyle = '#2d2d2d';
     ctx.fill();
 
-    // handlebar
     ctx.beginPath();
     ctx.moveTo(12, -9);
     ctx.lineTo(18, -16);
@@ -444,7 +362,6 @@
     ctx.strokeStyle = '#c8e6ff';
     ctx.stroke();
 
-    // body
     ctx.beginPath();
     ctx.ellipse(0, -25, 8, 10, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#3a8ee0';
@@ -453,7 +370,6 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // head
     ctx.beginPath();
     ctx.arc(0, -38, 8, 0, Math.PI * 2);
     ctx.fillStyle = '#f5d0a9';
@@ -462,7 +378,6 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // helmet
     ctx.beginPath();
     ctx.ellipse(0, -42, 9, 7, 0, Math.PI, Math.PI * 2);
     ctx.fillStyle = '#ff5a36';
@@ -471,7 +386,6 @@
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // arm
     ctx.beginPath();
     ctx.moveTo(4, -31);
     ctx.lineTo(15, -17);
@@ -479,7 +393,6 @@
     ctx.strokeStyle = '#3a8ee0';
     ctx.stroke();
 
-    // legs
     ctx.beginPath();
     ctx.moveTo(-3, -22);
     ctx.lineTo(-11, -9);
@@ -494,7 +407,6 @@
     ctx.lineTo(16, 2);
     ctx.stroke();
 
-    // backpack
     ctx.beginPath();
     ctx.ellipse(-8, -29, 5.5, 7.5, -0.2, 0, Math.PI * 2);
     ctx.fillStyle = '#1f6b3a';
@@ -521,6 +433,24 @@
     requestAnimationFrame(animate);
   }
 
+  function updatePriceBanner() {
+    if (!candles.length) return;
+    const last = candles[candles.length - 1];
+    const first = candles[0];
+    const priceEl = document.getElementById('price-value');
+    const changeEl = document.getElementById('price-change');
+    
+    if (priceEl) {
+      priceEl.textContent = '$' + last.c.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    if (changeEl) {
+      const pct = ((last.c - first.o) / first.o) * 100;
+      const sign = pct >= 0 ? '+' : '';
+      changeEl.textContent = sign + pct.toFixed(2) + '%';
+      changeEl.className = 'price-change ' + (pct >= 0 ? 'up' : 'down');
+    }
+  }
+
   fetchBTCData().then(() => {
     updatePriceBanner();
     render();
@@ -529,81 +459,14 @@
       await fetchBTCData();
       updatePriceBanner();
     }, 60000);
-    loadNewsTicker();
-    setInterval(loadNewsTicker, 120000);
   });
-
-  // ---------- price banner ----------
-  function updatePriceBanner() {
-    if (!candles.length) return;
-    const last = candles[candles.length - 1];
-    const first = candles[0];
-    const priceEl = document.getElementById('price-value');
-    const changeEl = document.getElementById('price-change');
-    if (priceEl) {
-      priceEl.textContent = '$' + last.c.toLocaleString('en-US', { maximumFractionDigits: 2 });
-    }
-    if (changeEl) {
-      const pct = ((last.c - first.o) / first.o) * 100;
-      const sign = pct >= 0 ? '+' : '';
-      changeEl.textContent = sign + pct.toFixed(2) + '%';
-      changeEl.classList.remove('up', 'down');
-      changeEl.classList.add(pct >= 0 ? 'up' : 'down');
-    }
-  }
-
-  // ---------- news ticker ----------
-  async function loadNewsTicker() {
-    const track = document.getElementById('ticker-track');
-    if (!track) return;
-    try {
-      const res = await fetch('https://cryptocurrency.cv/api/news?limit=15', {
-        cache: 'no-store'
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const json = await res.json();
-      const articles = json.articles || [];
-      if (!articles.length) throw new Error('no articles');
-
-      // Build a single scrolling line with all headlines, linked
-      track.innerHTML = articles.map(a => {
-        const title = (a.title || '').replace(/</g, '&lt;');
-        const link = a.link || '#';
-        const src = (a.source || '').replace(/</g, '&lt;');
-        return `<span class="ticker-item">`
-          + `<a href="${link}" target="_blank" rel="noopener">${title}</a>`
-          + `<span class="src">${src}</span>`
-          + `</span>`;
-      }).join('');
-
-      // Restart animation so it begins from the right edge
-      const items = track.querySelectorAll('.ticker-item');
-      if (items.length) {
-        items.forEach(el => el.style.animation = 'none');
-        void track.offsetWidth; // reflow
-        items.forEach(el => el.style.animation = '');
-      }
-      console.log('✅ news ticker:', articles.length, 'headlines');
-    } catch (e) {
-      console.warn('❌ news ticker failed:', e.message);
-      track.innerHTML = '<span class="ticker-item">crypto headlines unavailable right now — chart still live</span>';
-    }
-  }
-
 })();
 
-/* ============================================================
-   LIQUIDATION HEAT MAP + FIREWORKS OVERLAY
-   Data: https://three.ws/api/coin/liquidations (CORS-open, no key)
-   ============================================================ */
+/* LIQUIDATIONS AND FIREWORKS */
 (function () {
   const LIQ_API = 'https://three.ws/api/coin/liquidations';
-  const HEATMAP_BARS = 50;
-
   let liquidations = [];
   let lastMegaTime = 0;
-
-  // ---- fireworks overlay setup ----
   const fwCanvas = document.getElementById('fireworksOverlay');
   const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
   let fwParticles = [];
@@ -612,10 +475,8 @@
   function resizeFireworks() {
     if (!fwCanvas) return;
     const dpr = window.devicePixelRatio || 1;
-    fwW = window.innerWidth;
-    fwH = window.innerHeight;
-    fwCanvas.width = fwW * dpr;
-    fwCanvas.height = fwH * dpr;
+    fwW = window.innerWidth; fwH = window.innerHeight;
+    fwCanvas.width = fwW * dpr; fwCanvas.height = fwH * dpr;
     fwCtx.setTransform(1, 0, 0, 1, 0, 0);
     fwCtx.scale(dpr, dpr);
   }
@@ -624,21 +485,12 @@
 
   function spawnFireworks(color, count) {
     if (!fwCtx) return;
-    count = count || 120;
     const cx = fwW * (0.25 + Math.random() * 0.5);
     const cy = fwH * (0.15 + Math.random() * 0.25);
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 2 + Math.random() * 6;
-      fwParticles.push({
-        x: cx, y: cy,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: 1,
-        decay: 0.008 + Math.random() * 0.014,
-        color,
-        size: 1.5 + Math.random() * 2.5
-      });
+      fwParticles.push({ x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, decay: 0.008 + Math.random() * 0.014, color, size: 1.5 + Math.random() * 2.5 });
     }
   }
 
@@ -648,101 +500,60 @@
     fwCtx.globalCompositeOperation = 'lighter';
     for (let i = fwParticles.length - 1; i >= 0; i--) {
       const p = fwParticles[i];
-      p.vx *= 0.985;
-      p.vy = p.vy * 0.985 + 0.06;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= p.decay;
-      if (p.life <= 0) {
-        fwParticles.splice(i, 1);
-        continue;
-      }
+      p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.06; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+      if (p.life <= 0) { fwParticles.splice(i, 1); continue; }
       fwCtx.globalAlpha = p.life;
-      fwCtx.beginPath();
-      fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      fwCtx.fillStyle = p.color;
-      fwCtx.fill();
+      fwCtx.beginPath(); fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2); fwCtx.fillStyle = p.color; fwCtx.fill();
     }
-    fwCtx.globalAlpha = 1;
-    fwCtx.globalCompositeOperation = 'source-over';
+    fwCtx.globalAlpha = 1; fwCtx.globalCompositeOperation = 'source-over';
     requestAnimationFrame(tickFireworks);
   }
   if (fwCtx) tickFireworks();
 
-  // ---- heat map rendering ----
   function renderHeatmap() {
     const track = document.getElementById('liq-track');
     const summary = document.getElementById('liq-summary');
     if (!track) return;
-
     if (!liquidations.length) {
-      track.innerHTML = '<div class="liq-empty">no liquidations right now</div>';
+      track.innerHTML = '<div class="liq-empty">no liquidations</div>';
       if (summary) summary.textContent = '';
       return;
     }
-
-    // Take last HEATMAP_BARS events
-    const recent = liquidations.slice(0, HEATMAP_BARS);
+    const recent = liquidations.slice(0, 50);
     const maxVal = Math.max(...recent.map(l => l.value || 0), 1);
-
     track.innerHTML = recent.map(l => {
       const pct = Math.max(4, ((l.value || 0) / maxVal) * 100);
       const side = (l.side || '').toLowerCase() === 'long' ? 'long' : 'short';
-      const title = `${l.exchange} ${l.side} ${l.symbol} $${(l.value || 0).toLocaleString()}`;
-      return `<div class="liq-bar ${side}" style="height:${pct}%" title="${title}"></div>`;
+      return `<div class="liq-bar ${side}" style="height:${pct}%" title="${l.exchange} ${l.side} $${(l.value || 0).toLocaleString()}"></div>`;
     }).join('');
-
-    // Summary from API response
     if (summary) {
       const total = liquidations.reduce((s, l) => s + (l.value || 0), 0);
-      const longVal = liquidations.filter(l => (l.side || '').toLowerCase() === 'long')
-        .reduce((s, l) => s + (l.value || 0), 0);
+      const longVal = liquidations.filter(l => (l.side || '').toLowerCase() === 'long').reduce((s, l) => s + (l.value || 0), 0);
       const shortVal = total - longVal;
       let dominant = 'BALANCED';
       if (longVal > shortVal * 1.5) dominant = 'LONG PAIN';
       else if (shortVal > longVal * 1.5) dominant = 'SHORT SQUEEZE';
-      const cls = dominant === 'LONG PAIN' ? 'pain' : dominant === 'SHORT SQUEEZE' ? 'squeeze' : '';
-      summary.innerHTML = `<span class="${cls}">${dominant}</span><br>$${(total / 1000).toFixed(0)}k total`;
+      summary.innerHTML = `<span>${dominant}</span><br>$${(total / 1000).toFixed(0)}k`;
     }
   }
 
-  // ---- fetch loop ----
   async function fetchLiquidations() {
     try {
       const res = await fetch(LIQ_API, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const json = await res.json();
       liquidations = (json.liquidations || []).slice(0, 200);
-
-      // Fireworks trigger: any MEGA liquidation, or a very large value
       const now = Date.now();
-      const mega = liquidations.find(l => {
-        if ((l.severity || '').toUpperCase() === 'MEGA') return true;
-        return (l.value || 0) >= 1_000_000; // $1M+
-      });
-
+      const mega = liquidations.find(l => (l.severity || '').toUpperCase() === 'MEGA' || (l.value || 0) >= 1000000);
       if (mega && now - lastMegaTime > 8000) {
         lastMegaTime = now;
-        const side = (mega.side || '').toLowerCase();
-        const color = side === 'long' ? '#ff4d6a' : '#4dff9a';
-        spawnFireworks(color, 160);
-        console.log('🎆 MEGA liquidation fireworks:', mega.side, mega.symbol, mega.value);
+        spawnFireworks((mega.side || '').toLowerCase() === 'long' ? '#ff4d6a' : '#4dff9a', 160);
       }
-
       renderHeatmap();
-      console.log('✅ liquidations:', liquidations.length, 'events');
     } catch (e) {
-      console.warn('❌ liquidations failed:', e.message);
       const track = document.getElementById('liq-track');
-      if (track && !liquidations.length) {
-        track.innerHTML = '<div class="liq-empty">liquidation feed unavailable — chart still live</div>';
-      }
+      if (track && !liquidations.length) track.innerHTML = '<div class="liq-empty">feed offline</div>';
     }
   }
-
-  // Start after a short delay so the chart loads first
-  setTimeout(() => {
-    fetchLiquidations();
-    setInterval(fetchLiquidations, 15000); // refresh every 15s
-  }, 2000);
+  setTimeout(() => { fetchLiquidations(); setInterval(fetchLiquidations, 15000); }, 2000);
 })();

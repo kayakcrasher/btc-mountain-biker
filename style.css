@@ -1,6 +1,7 @@
 * { box-sizing: border-box; margin: 0; }
 html, body {
   height: 100%;
+  background: #040b12;
 }
 body {
   background: radial-gradient(ellipse at 50% 0%, #14314a 0%, #081624 55%, #040b12 100%);
@@ -8,257 +9,154 @@ body {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  padding: 20px;
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 12px;
 }
 .chart-card {
   background: linear-gradient(180deg, #12304a 0%, #0c2136 60%, #081827 100%);
-  padding: 28px 28px 20px 28px;
-  border-radius: 40px;
-  width: min(96vw, 1480px);
-  box-shadow:
-    0 40px 80px -20px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(120, 190, 255, 0.08),
-    inset 0 1px 0 rgba(160, 210, 255, 0.12);
+  padding: 20px;
+  border-radius: 28px;
+  width: 100%;
+  max-width: 1480px;
+  box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(120, 190, 255, 0.08);
   position: relative;
-  overflow: hidden;
-}
-/* soft blue glow behind the canvas */
-.chart-card::before {
-  content: '';
-  position: absolute;
-  inset: -40% -10% auto -10%;
-  height: 70%;
-  background: radial-gradient(ellipse at 50% 30%, rgba(70, 150, 255, 0.22), transparent 70%);
-  pointer-events: none;
 }
 canvas {
   display: block;
   margin: 0 auto;
-  border-radius: 26px;
+  border-radius: 16px;
   width: 100%;
   height: auto;
-  max-width: 1400px;
   background: #071522;
-  box-shadow:
-    0 0 0 1.5px rgba(110, 180, 255, 0.25),
-    0 0 40px -4px rgba(60, 140, 255, 0.35),
-    0 30px 60px -20px black,
-    inset 0 0 60px rgba(0, 20, 40, 0.8);
-  position: relative;
-  z-index: 1;
-}
-.caption {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 16px;
-  padding: 0 12px;
-  color: #b9d8f0;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-  position: relative;
-  z-index: 1;
-}
-.btc-badge {
-  background: linear-gradient(180deg, #ffb347, #f7931a 70%, #d97b0a);
-  color: #141a22;
-  font-weight: 800;
-  padding: 6px 16px;
-  border-radius: 50px;
-  font-size: 0.95rem;
-  letter-spacing: 0.5px;
-  box-shadow:
-    0 3px 0 #8a4d00,
-    0 6px 14px rgba(247, 147, 26, 0.35);
-}
-.trail-tag {
-  color: #7fb4de;
-  font-size: 0.95rem;
-  text-shadow: 0 0 12px rgba(100, 180, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(110, 180, 255, 0.2), 0 0 30px -4px rgba(60, 140, 255, 0.3);
 }
 
-/* ---- news ticker ---- */
+/* NEWS TICKER */
 .news-ticker {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: rgba(6, 20, 34, 0.85);
-  border: 1px solid rgba(100, 180, 255, 0.18);
-  border-radius: 14px;
-  padding: 8px 14px;
-  margin-bottom: 14px;
+  background: #061422;
+  border: 1px solid #1a3a55;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
   overflow: hidden;
-  position: relative;
-  z-index: 2;
 }
 .ticker-label {
   flex-shrink: 0;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.8px;
   color: #9fd2ff;
-  text-shadow: 0 0 10px rgba(100, 180, 255, 0.5);
 }
 .ticker-track {
   flex: 1;
   overflow: hidden;
   white-space: nowrap;
-  mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
 }
 .ticker-item {
   display: inline-block;
-  padding-right: 60px;
-  font-size: 0.88rem;
+  padding-right: 40px;
+  font-size: 0.85rem;
   color: #c8e0f5;
   animation: ticker-scroll 60s linear infinite;
 }
-.ticker-item a {
-  color: #c8e0f5;
-  text-decoration: none;
-  border-bottom: 1px dotted rgba(150, 200, 255, 0.35);
-}
-.ticker-item a:hover { color: #fff; }
-.ticker-item .src {
-  color: #6fa8d0;
-  font-size: 0.78rem;
-  margin-left: 8px;
-}
 @keyframes ticker-scroll {
-  0%   { transform: translateX(0); }
+  0% { transform: translateX(0); }
   100% { transform: translateX(-100%); }
 }
 
-/* ---- price banner ---- */
+/* PRICE BANNER */
 .price-banner {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding: 10px 18px;
-  margin-bottom: 14px;
-  border-radius: 16px;
-  background: linear-gradient(90deg, rgba(20, 60, 95, 0.9), rgba(12, 34, 54, 0.9));
-  border: 1px solid rgba(100, 180, 255, 0.22);
-  box-shadow: inset 0 1px 0 rgba(180, 220, 255, 0.12);
-  position: relative;
-  z-index: 2;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: #0c2136;
+  border: 1px solid #1a3a55;
 }
 .price-label {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 1px;
   color: #8fc4ea;
 }
 .price-value {
-  font-size: 1.9rem;
+  font-size: 1.8rem;
   font-weight: 800;
-  letter-spacing: 0.5px;
-  color: #eaf6ff;
-  text-shadow: 0 0 18px rgba(120, 200, 255, 0.45);
-  font-variant-numeric: tabular-nums;
+  color: #ffffff !important; /* force white */
+  text-shadow: 0 0 12px rgba(120, 200, 255, 0.5);
 }
 .price-change {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
-.price-change.up   { color: #5dffb0; }
+.price-change.up { color: #5dffb0; }
 .price-change.down { color: #ff7a94; }
 .price-live {
   margin-left: auto;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 1px;
   color: #5dffb0;
-  animation: pulse-live 2s ease-in-out infinite;
-}
-@keyframes pulse-live {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.4; }
 }
 
-/* ---- liquidation heat map ---- */
+/* CAPTION (fixed overlap) */
+.caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  padding: 0 8px;
+}
+.btc-badge {
+  background: #f7931a;
+  color: #111;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+.trail-tag {
+  color: #7fb4de;
+  font-size: 0.85rem;
+}
+
+/* LIQUIDATION HEATMAP */
 .liq-heatmap {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   margin-top: 16px;
-  padding: 12px 16px;
-  background: rgba(6, 20, 34, 0.9);
-  border: 1px solid rgba(100, 180, 255, 0.18);
-  border-radius: 16px;
-  position: relative;
-  z-index: 2;
-  overflow: hidden;
+  padding: 12px;
+  background: #061422;
+  border: 1px solid #1a3a55;
+  border-radius: 12px;
 }
 .liq-label {
-  flex-shrink: 0;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 1px;
   color: #ff9a76;
-  text-shadow: 0 0 10px rgba(255, 120, 80, 0.5);
 }
 .liq-track {
   flex: 1;
   display: flex;
-  gap: 4px;
-  height: 44px;
+  gap: 2px;
+  height: 30px;
   align-items: flex-end;
-  overflow: hidden;
 }
 .liq-bar {
   flex: 1;
-  min-width: 6px;
-  border-radius: 3px 3px 0 0;
-  transition: height 0.35s ease, background 0.35s ease;
-  position: relative;
+  min-width: 4px;
+  border-radius: 2px 2px 0 0;
 }
-.liq-bar.long  { background: linear-gradient(180deg, #ff7a94, #b82a44); }
-.liq-bar.short { background: linear-gradient(180deg, #5dffb0, #1fa866); }
-.liq-empty {
-  color: #4d7a99;
-  font-size: 0.8rem;
-  font-style: italic;
-}
+.liq-bar.long { background: #ff4d6a; }
+.liq-bar.short { background: #4dff9a; }
+.liq-empty { color: #4d7a99; font-size: 0.75rem; }
 .liq-summary {
-  flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.5px;
   color: #8fc4ea;
-  font-variant-numeric: tabular-nums;
   text-align: right;
-  min-width: 110px;
-}
-.liq-summary .pain   { color: #ff7a94; }
-.liq-summary .squeeze { color: #5dffb0; }
-
-/* Force price banner to look good on mobile */
-.price-banner {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: nowrap !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  padding: 16px !important;
-  margin-bottom: 16px !important;
-}
-.price-value {
-  font-size: 1.6rem !important; /* Slightly smaller for mobile fit */
-}
-.price-live {
-  display: none; /* Hide the live badge on narrow screens to save space */
-}
-@media (min-width: 500px) {
-  .price-live { display: block; }
-}
-
-/* Fix the overlap with the orange badge at the bottom */
-.caption {
-  margin-bottom: 20px !important;
-}
-.btc-badge {
-  padding: 6px 12px !important;
-  font-size: 0.8rem !important;
 }
