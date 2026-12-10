@@ -522,8 +522,72 @@
   }
 
   fetchBTCData().then(() => {
+    updatePriceBanner();
     render();
     animate();
-    setInterval(fetchBTCData, 60000);
+    setInterval(async () => {
+      await fetchBTCData();
+      updatePriceBanner();
+    }, 60000);
+    loadNewsTicker();
+    setInterval(loadNewsTicker, 120000);
   });
+
+  // ---------- price banner ----------
+  function updatePriceBanner() {
+    if (!candles.length) return;
+    const last = candles[candles.length - 1];
+    const first = candles[0];
+    const priceEl = document.getElementById('price-value');
+    const changeEl = document.getElementById('price-change');
+    if (priceEl) {
+      priceEl.textContent = '$' + last.c.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+    if (changeEl) {
+      const pct = ((last.c - first.o) / first.o) * 100;
+      const sign = pct >= 0 ? '+' : '';
+      changeEl.textContent = sign + pct.toFixed(2) + '%';
+      changeEl.classList.remove('up', 'down');
+      changeEl.classList.add(pct >= 0 ? 'up' : 'down');
+    }
+  }
+
+  // ---------- news ticker ----------
+  async function loadNewsTicker() {
+    const track = document.getElementById('ticker-track');
+    if (!track) return;
+    try {
+      const res = await fetch('https://cryptocurrency.cv/api/news?limit=15', {
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const articles = json.articles || [];
+      if (!articles.length) throw new Error('no articles');
+
+      // Build a single scrolling line with all headlines, linked
+      track.innerHTML = articles.map(a => {
+        const title = (a.title || '').replace(/</g, '&lt;');
+        const link = a.link || '#';
+        const src = (a.source || '').replace(/</g, '&lt;');
+        return `<span class="ticker-item">`
+          + `<a href="${link}" target="_blank" rel="noopener">${title}</a>`
+          + `<span class="src">${src}</span>`
+          + `</span>`;
+      }).join('');
+
+      // Restart animation so it begins from the right edge
+      const items = track.querySelectorAll('.ticker-item');
+      if (items.length) {
+        items.forEach(el => el.style.animation = 'none');
+        void track.offsetWidth; // reflow
+        items.forEach(el => el.style.animation = '');
+      }
+      console.log('✅ news ticker:', articles.length, 'headlines');
+    } catch (e) {
+      console.warn('❌ news ticker failed:', e.message);
+      track.innerHTML = '<span class="ticker-item">crypto headlines unavailable right now — chart still live</span>';
+    }
+  }
+
 })();

@@ -8,6 +8,20 @@
 </head>
 <body>
   <div class="chart-card">
+    <div id="news-ticker" class="news-ticker">
+      <span class="ticker-label">📰 NEWS</span>
+      <div class="ticker-track" id="ticker-track">
+        <span class="ticker-item">loading crypto headlines…</span>
+      </div>
+    </div>
+
+    <div class="price-banner" id="price-banner">
+      <span class="price-label">₿ BTC / USD</span>
+      <span class="price-value" id="price-value">—</span>
+      <span class="price-change" id="price-change"></span>
+      <span class="price-live" id="price-live">● LIVE</span>
+    </div>
+
     <canvas id="mountainChart" width="1400" height="700"></canvas>
     <div class="caption">
       <span class="btc-badge">₿ BTC / USD</span>
