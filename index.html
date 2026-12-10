@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <canvas id="fireworksOverlay" style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;"></canvas>
   <div class="chart-card">
     <div id="news-ticker" class="news-ticker">
       <span class="ticker-label">📰 NEWS</span>
@@ -26,6 +27,13 @@
     <div class="caption">
       <span class="btc-badge">₿ BTC / USD</span>
       <span class="trail-tag">⛰️ mountain biker · live mock</span>
+    </div>
+    <div id="liq-heatmap" class="liq-heatmap">
+      <div class="liq-label">🔥 LIQUIDATIONS</div>
+      <div class="liq-track" id="liq-track">
+        <div class="liq-empty">waiting for liquidation data…</div>
+      </div>
+      <div class="liq-summary" id="liq-summary"></div>
     </div>
   </div>
   <script src="script.js"></script>

@@ -176,3 +176,60 @@ canvas {
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.4; }
 }
+
+/* ---- liquidation heat map ---- */
+.liq-heatmap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: rgba(6, 20, 34, 0.9);
+  border: 1px solid rgba(100, 180, 255, 0.18);
+  border-radius: 16px;
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+}
+.liq-label {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #ff9a76;
+  text-shadow: 0 0 10px rgba(255, 120, 80, 0.5);
+}
+.liq-track {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  height: 44px;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.liq-bar {
+  flex: 1;
+  min-width: 6px;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.35s ease, background 0.35s ease;
+  position: relative;
+}
+.liq-bar.long  { background: linear-gradient(180deg, #ff7a94, #b82a44); }
+.liq-bar.short { background: linear-gradient(180deg, #5dffb0, #1fa866); }
+.liq-empty {
+  color: #4d7a99;
+  font-size: 0.8rem;
+  font-style: italic;
+}
+.liq-summary {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #8fc4ea;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 110px;
+}
+.liq-summary .pain   { color: #ff7a94; }
+.liq-summary .squeeze { color: #5dffb0; }

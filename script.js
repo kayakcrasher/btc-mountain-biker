@@ -591,3 +591,158 @@
   }
 
 })();
+
+/* ============================================================
+   LIQUIDATION HEAT MAP + FIREWORKS OVERLAY
+   Data: https://three.ws/api/coin/liquidations (CORS-open, no key)
+   ============================================================ */
+(function () {
+  const LIQ_API = 'https://three.ws/api/coin/liquidations';
+  const HEATMAP_BARS = 50;
+
+  let liquidations = [];
+  let lastMegaTime = 0;
+
+  // ---- fireworks overlay setup ----
+  const fwCanvas = document.getElementById('fireworksOverlay');
+  const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+  let fwParticles = [];
+  let fwW = 0, fwH = 0;
+
+  function resizeFireworks() {
+    if (!fwCanvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    fwW = window.innerWidth;
+    fwH = window.innerHeight;
+    fwCanvas.width = fwW * dpr;
+    fwCanvas.height = fwH * dpr;
+    fwCtx.setTransform(1, 0, 0, 1, 0, 0);
+    fwCtx.scale(dpr, dpr);
+  }
+  resizeFireworks();
+  window.addEventListener('resize', resizeFireworks);
+
+  function spawnFireworks(color, count) {
+    if (!fwCtx) return;
+    count = count || 120;
+    const cx = fwW * (0.25 + Math.random() * 0.5);
+    const cy = fwH * (0.15 + Math.random() * 0.25);
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2 + Math.random() * 6;
+      fwParticles.push({
+        x: cx, y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        decay: 0.008 + Math.random() * 0.014,
+        color,
+        size: 1.5 + Math.random() * 2.5
+      });
+    }
+  }
+
+  function tickFireworks() {
+    if (!fwCtx) return;
+    fwCtx.clearRect(0, 0, fwW, fwH);
+    fwCtx.globalCompositeOperation = 'lighter';
+    for (let i = fwParticles.length - 1; i >= 0; i--) {
+      const p = fwParticles[i];
+      p.vx *= 0.985;
+      p.vy = p.vy * 0.985 + 0.06;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        fwParticles.splice(i, 1);
+        continue;
+      }
+      fwCtx.globalAlpha = p.life;
+      fwCtx.beginPath();
+      fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fwCtx.fillStyle = p.color;
+      fwCtx.fill();
+    }
+    fwCtx.globalAlpha = 1;
+    fwCtx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(tickFireworks);
+  }
+  if (fwCtx) tickFireworks();
+
+  // ---- heat map rendering ----
+  function renderHeatmap() {
+    const track = document.getElementById('liq-track');
+    const summary = document.getElementById('liq-summary');
+    if (!track) return;
+
+    if (!liquidations.length) {
+      track.innerHTML = '<div class="liq-empty">no liquidations right now</div>';
+      if (summary) summary.textContent = '';
+      return;
+    }
+
+    // Take last HEATMAP_BARS events
+    const recent = liquidations.slice(0, HEATMAP_BARS);
+    const maxVal = Math.max(...recent.map(l => l.value || 0), 1);
+
+    track.innerHTML = recent.map(l => {
+      const pct = Math.max(4, ((l.value || 0) / maxVal) * 100);
+      const side = (l.side || '').toLowerCase() === 'long' ? 'long' : 'short';
+      const title = `${l.exchange} ${l.side} ${l.symbol} $${(l.value || 0).toLocaleString()}`;
+      return `<div class="liq-bar ${side}" style="height:${pct}%" title="${title}"></div>`;
+    }).join('');
+
+    // Summary from API response
+    if (summary) {
+      const total = liquidations.reduce((s, l) => s + (l.value || 0), 0);
+      const longVal = liquidations.filter(l => (l.side || '').toLowerCase() === 'long')
+        .reduce((s, l) => s + (l.value || 0), 0);
+      const shortVal = total - longVal;
+      let dominant = 'BALANCED';
+      if (longVal > shortVal * 1.5) dominant = 'LONG PAIN';
+      else if (shortVal > longVal * 1.5) dominant = 'SHORT SQUEEZE';
+      const cls = dominant === 'LONG PAIN' ? 'pain' : dominant === 'SHORT SQUEEZE' ? 'squeeze' : '';
+      summary.innerHTML = `<span class="${cls}">${dominant}</span><br>$${(total / 1000).toFixed(0)}k total`;
+    }
+  }
+
+  // ---- fetch loop ----
+  async function fetchLiquidations() {
+    try {
+      const res = await fetch(LIQ_API, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      liquidations = (json.liquidations || []).slice(0, 200);
+
+      // Fireworks trigger: any MEGA liquidation, or a very large value
+      const now = Date.now();
+      const mega = liquidations.find(l => {
+        if ((l.severity || '').toUpperCase() === 'MEGA') return true;
+        return (l.value || 0) >= 1_000_000; // $1M+
+      });
+
+      if (mega && now - lastMegaTime > 8000) {
+        lastMegaTime = now;
+        const side = (mega.side || '').toLowerCase();
+        const color = side === 'long' ? '#ff4d6a' : '#4dff9a';
+        spawnFireworks(color, 160);
+        console.log('🎆 MEGA liquidation fireworks:', mega.side, mega.symbol, mega.value);
+      }
+
+      renderHeatmap();
+      console.log('✅ liquidations:', liquidations.length, 'events');
+    } catch (e) {
+      console.warn('❌ liquidations failed:', e.message);
+      const track = document.getElementById('liq-track');
+      if (track && !liquidations.length) {
+        track.innerHTML = '<div class="liq-empty">liquidation feed unavailable — chart still live</div>';
+      }
+    }
+  }
+
+  // Start after a short delay so the chart loads first
+  setTimeout(() => {
+    fetchLiquidations();
+    setInterval(fetchLiquidations, 15000); // refresh every 15s
+  }, 2000);
+})();
