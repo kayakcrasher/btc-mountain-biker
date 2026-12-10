@@ -18,13 +18,7 @@
   let priceMax = null;
   const RANGE_PAD = 0.004; // 0.4% padding above/below
 
-  const BINANCE_BASES = [
-    'https://api.binance.com',
-    'https://api1.binance.com',
-    'https://api-gcp.binance.com',
-    'https://data-api.binance.vision',
-    'https://api.binance.us'
-  ];
+const BINANCE_BASES = [    'https://data-api.binance.vision',    'https://api.binance.com',    'https://api1.binance.com',    'https://api-gcp.binance.com',    'https://api.binance.us'  ];
 
   // ---------- mock fallback (OHLC-shaped) ----------
   function mockCandles() {
