@@ -451,7 +451,11 @@
     }
   }
 
-  fetchBTCData().then(() => {
+  document.getElementById('price-value').textContent = '$67,432.10';
+document.getElementById('price-change').textContent = '+1.24%';
+document.getElementById('price-change').className = 'price-change up';
+
+fetchBTCData().then(() => {
     updatePriceBanner();
     render();
     animate();
@@ -555,5 +559,5 @@
       if (track && !liquidations.length) track.innerHTML = '<div class="liq-empty">feed offline</div>';
     }
   }
-  setTimeout(() => { fetchLiquidations(); setInterval(fetchLiquidations, 15000); }, 2000);
+  setTimeout(() => { try { fetchLiquidations(); setInterval(fetchLiquidations, 15000); } catch(e) { console.error(e); } }, 2000);
 })();
