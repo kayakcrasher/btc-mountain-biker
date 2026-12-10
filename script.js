@@ -3,9 +3,9 @@
   const ctx = canvas.getContext('2d');
   const w = canvas.width, h = canvas.height;
 
-  const marginX = 40;
-  const baseY = h - 70;
-  const peakHeight = 210;
+  const marginX = 56;
+  const baseY = h - 110;
+  const peakHeight = Math.round(h * 0.62);
 
   let candles = [];
   let dataReady = false;
@@ -16,7 +16,6 @@
   let priceMax = null;
   const RANGE_PAD = 0.004;
 
-  // Ordered by likelihood of working in-browser + data quality
   const BINANCE_BASES = [
     'https://data-api.binance.vision',
     'https://api.binance.com',
@@ -25,7 +24,7 @@
     'https://api.binance.us'
   ];
 
-  // ---------- helpers ----------
+  // ---------- data helpers ----------
   function parseBinanceKlines(data) {
     const out = [];
     for (const k of data) {
@@ -63,7 +62,6 @@
     return out;
   }
 
-  // ---------- source 1: Binance mirrors (true 1m OHLC) ----------
   async function tryBinance() {
     for (const base of BINANCE_BASES) {
       try {
@@ -83,12 +81,9 @@
     return null;
   }
 
-  // ---------- source 2: Coinbase App API v2 (CORS OK, spot only) ----------
   async function tryCoinbase() {
     try {
-      const res = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot', {
-        cache: 'no-store'
-      });
+      const res = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const json = await res.json();
       const spot = parseFloat(json?.data?.amount);
@@ -101,11 +96,9 @@
     }
   }
 
-  // ---------- source 3: Biquote (claims open CORS + OHLC) ----------
   async function tryBiquote() {
     try {
       if (typeof Biquote === 'undefined') {
-        // Dynamically load if not present
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
           s.src = 'https://unpkg.com/biquote@0.3.0/dist/biquote.min.js';
@@ -128,7 +121,6 @@
     }
   }
 
-  // ---------- source 4: CoinGecko simple price (spot only, CORS-blocked per docs) ----------
   async function tryCoinGecko() {
     try {
       const res = await fetch(
@@ -147,26 +139,18 @@
     }
   }
 
-  // ---------- master fetch: chain + silent refresh ----------
   async function fetchBTCData() {
     if (dataReady) {
-      // Silent refresh: try Binance only (real data). If fails, keep old candles.
       const fresh = await tryBinance();
-      if (fresh) {
-        candles = fresh;
-        updateRange();
-      }
+      if (fresh) { candles = fresh; updateRange(); }
       return !!fresh;
     }
-
-    // First load: full chain
     candles =
       (await tryBinance()) ||
       (await tryCoinbase()) ||
       (await tryBiquote()) ||
       (await tryCoinGecko()) ||
       mockCandles();
-
     updateRange();
     dataReady = true;
     return true;
@@ -189,29 +173,44 @@
     return baseY - norm * peakHeight;
   }
 
-  // ---------- rendering ----------
+  // ---------- drawing ----------
   function drawBackground() {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#0b1a2f');
-    g.addColorStop(0.45, '#1d3b4f');
-    g.addColorStop(1, '#2a4a5e');
-    ctx.fillStyle = g;
+    // deep blue night sky
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#050f1a');
+    sky.addColorStop(0.35, '#0a1f33');
+    sky.addColorStop(0.7, '#12334b');
+    sky.addColorStop(1, '#1a4666');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 80; i++) {
-      const sx = (i * 37 + 11) % w;
-      const sy = (i * 19 + 23) % (h * 0.6);
+    // stars
+    for (let i = 0; i < 160; i++) {
+      const sx = (i * 97 + 31) % w;
+      const sy = (i * 53 + 17) % (h * 0.55);
+      const r = (i % 3) * 0.5 + 0.5;
       ctx.beginPath();
-      ctx.arc(sx, sy, (i % 3) * 0.4 + 0.6, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,240,200,${0.3 + (i % 4) * 0.15})`;
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,230,255,${0.25 + (i % 5) * 0.12})`;
       ctx.fill();
     }
 
-    const glow = ctx.createRadialGradient(w * 0.82, 60, 10, w * 0.82, 60, 120);
-    glow.addColorStop(0, 'rgba(255,230,170,0.12)');
-    glow.addColorStop(1, 'rgba(255,230,170,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(w * 0.7, 0, 200, 200);
+    // moon glow
+    const moon = ctx.createRadialGradient(w * 0.84, h * 0.12, 6, w * 0.84, h * 0.12, 140);
+    moon.addColorStop(0, 'rgba(200, 230, 255, 0.28)');
+    moon.addColorStop(0.4, 'rgba(120, 180, 255, 0.10)');
+    moon.addColorStop(1, 'rgba(120, 180, 255, 0)');
+    ctx.fillStyle = moon;
+    ctx.fillRect(w * 0.84 - 160, h * 0.12 - 160, 320, 320);
+
+    // moon disc
+    ctx.beginPath();
+    ctx.arc(w * 0.84, h * 0.12, 18, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(230, 240, 255, 0.9)';
+    ctx.shadowColor = 'rgba(180, 220, 255, 0.8)';
+    ctx.shadowBlur = 30;
+    ctx.fill();
+    ctx.shadowBlur = 0;
   }
 
   function drawMountainRange() {
@@ -219,6 +218,21 @@
     const n = candles.length;
     const stepX = (w - 2 * marginX) / (n - 1);
 
+    // ----- background ridge (offset silhouette) -----
+    ctx.beginPath();
+    ctx.moveTo(marginX - 30, baseY + 20);
+    for (let i = 0; i < n; i++) {
+      const wobble = 22 + Math.sin(i * 0.6) * 14;
+      ctx.lineTo(marginX + i * stepX, priceToY(candles[i].h) + wobble);
+    }
+    ctx.lineTo(w - marginX + 30, baseY + 20);
+    ctx.lineTo(w - marginX + 30, h);
+    ctx.lineTo(marginX - 30, h);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(10, 30, 48, 0.9)';
+    ctx.fill();
+
+    // ----- main mountain fill (under high-wick envelope) -----
     ctx.beginPath();
     ctx.moveTo(marginX, baseY + 5);
     for (let i = 0; i < n; i++) {
@@ -227,18 +241,21 @@
     ctx.lineTo(marginX + (n - 1) * stepX, baseY + 5);
     ctx.closePath();
 
-    const mg = ctx.createLinearGradient(0, 100, 0, h - 50);
-    mg.addColorStop(0, '#3f5e72');
-    mg.addColorStop(0.6, '#1f3a4b');
-    mg.addColorStop(1, '#0e1f2c');
-    ctx.fillStyle = mg;
+    const bodyGrad = ctx.createLinearGradient(0, baseY - peakHeight, 0, baseY);
+    bodyGrad.addColorStop(0, '#3f7fa8');
+    bodyGrad.addColorStop(0.35, '#25577a');
+    bodyGrad.addColorStop(0.75, '#123650');
+    bodyGrad.addColorStop(1, '#0a2032');
+    ctx.fillStyle = bodyGrad;
     ctx.fill();
 
+    // ----- glowing ridge line (the silhouette) -----
     ctx.save();
-    ctx.shadowColor = '#aad0f0';
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#b0d0e8';
-    ctx.lineWidth = 1.6;
+    ctx.shadowColor = 'rgba(120, 200, 255, 0.9)';
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = '#9fd2ff';
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = marginX + i * stepX;
@@ -248,44 +265,110 @@
     ctx.stroke();
     ctx.restore();
 
-    const bodyW = Math.max(1.5, stepX * 0.55);
+    // thin bright core on top of the glow
+    ctx.beginPath();
     for (let i = 0; i < n; i++) {
-      const c = candles[i], x = marginX + i * stepX;
-      const yH = priceToY(c.h), yL = priceToY(c.l);
-      const yO = priceToY(c.o), yC = priceToY(c.c);
+      const x = marginX + i * stepX;
+      const y = priceToY(candles[i].h);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(220, 240, 255, 0.95)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
 
+    // ----- CANDLES (bigger, brighter, glowing) -----
+    const candleW = Math.max(5, stepX * 0.62);
+    for (let i = 0; i < n; i++) {
+      const c = candles[i];
+      const x = marginX + i * stepX;
+      const yH = priceToY(c.h);
+      const yL = priceToY(c.l);
+      const yO = priceToY(c.o);
+      const yC = priceToY(c.c);
+      const isUp = c.c >= c.o;
+
+      // wick — glowing line
+      ctx.save();
+      ctx.shadowColor = isUp
+        ? 'rgba(80, 255, 170, 0.7)'
+        : 'rgba(255, 110, 130, 0.7)';
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = isUp
+        ? 'rgba(160, 255, 200, 0.85)'
+        : 'rgba(255, 170, 190, 0.85)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(170,210,240,0.25)';
-      ctx.lineWidth = 0.8;
       ctx.moveTo(x, yH);
       ctx.lineTo(x, yL);
       ctx.stroke();
+      ctx.restore();
 
-      const top = Math.min(yO, yC), bot = Math.max(yO, yC);
-      ctx.fillStyle = c.c >= c.o
-        ? 'rgba(80,200,140,0.45)'
-        : 'rgba(230,90,90,0.45)';
-      ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(1, bot - top));
+      // candle body
+      const top = Math.min(yO, yC);
+      const bot = Math.max(yO, yC);
+      const bodyH = Math.max(3, bot - top);
+
+      // body glow
+      ctx.save();
+      ctx.shadowColor = isUp
+        ? 'rgba(50, 230, 150, 0.8)'
+        : 'rgba(255, 80, 110, 0.8)';
+      ctx.shadowBlur = 12;
+
+      // body gradient
+      const bodyG = ctx.createLinearGradient(0, top, 0, top + bodyH);
+      if (isUp) {
+        bodyG.addColorStop(0, '#7dffb8');
+        bodyG.addColorStop(0.5, '#38e08a');
+        bodyG.addColorStop(1, '#1fa866');
+      } else {
+        bodyG.addColorStop(0, '#ff8aa0');
+        bodyG.addColorStop(0.5, '#f04d68');
+        bodyG.addColorStop(1, '#b82a44');
+      }
+      ctx.fillStyle = bodyG;
+      ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
+
+      // bright top cap
+      ctx.restore();
+      ctx.fillStyle = isUp
+        ? 'rgba(220, 255, 235, 0.9)'
+        : 'rgba(255, 220, 230, 0.9)';
+      ctx.fillRect(x - candleW / 2, top, candleW, 1.5);
     }
+
+    // ----- horizon line at base -----
+    const horizon = ctx.createLinearGradient(0, 0, w, 0);
+    horizon.addColorStop(0, 'rgba(80, 160, 220, 0)');
+    horizon.addColorStop(0.5, 'rgba(120, 200, 255, 0.5)');
+    horizon.addColorStop(1, 'rgba(80, 160, 220, 0)');
+    ctx.fillStyle = horizon;
+    ctx.fillRect(marginX, baseY + 2, w - 2 * marginX, 1.5);
   }
 
   function drawBaseDetails() {
-    for (let x = marginX - 10; x < w - marginX + 30; x += 22) {
+    // pine trees
+    for (let x = marginX - 10; x < w - marginX + 30; x += 26) {
+      const th = 14 + ((x * 7) % 10);
       ctx.beginPath();
-      ctx.moveTo(x, baseY + 6);
-      ctx.lineTo(x - 7, baseY + 14);
-      ctx.lineTo(x + 7, baseY + 14);
+      ctx.moveTo(x, baseY + 10);
+      ctx.lineTo(x - 8, baseY + 10 + th);
+      ctx.lineTo(x + 8, baseY + 10 + th);
       ctx.closePath();
-      ctx.fillStyle = '#1d3d4b';
+      ctx.fillStyle = '#0d2a3c';
       ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 140, 190, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
+    // base dashed line
     ctx.save();
-    ctx.setLineDash([6, 8]);
-    ctx.strokeStyle = '#2b4a5a';
-    ctx.lineWidth = 1.8;
+    ctx.setLineDash([8, 10]);
+    ctx.strokeStyle = 'rgba(100, 180, 240, 0.35)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(marginX, baseY + 3);
-    ctx.lineTo(w - marginX, baseY + 3);
+    ctx.moveTo(marginX, baseY + 6);
+    ctx.lineTo(w - marginX, baseY + 6);
     ctx.stroke();
     ctx.restore();
   }
@@ -310,97 +393,115 @@
     const tilt = Math.max(-0.4, Math.min(0.4, angle * 0.6));
 
     ctx.save();
-    ctx.translate(x, y - 10);
+    ctx.translate(x, y - 12);
+    // shadow under bike
     ctx.beginPath();
-    ctx.ellipse(0, 10, 16, 6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.ellipse(0, 12, 20, 7, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.fill();
     ctx.rotate(tilt);
 
-    ctx.shadowColor = '#000';
-    ctx.shadowBlur = 8;
+    ctx.shadowColor = 'rgba(120, 200, 255, 0.6)';
+    ctx.shadowBlur = 10;
     ctx.shadowOffsetY = 2;
-    [-14, 14].forEach(wx => {
+
+    // wheels
+    [-16, 16].forEach(wx => {
       ctx.beginPath();
-      ctx.ellipse(wx, 2, 8, 8, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#1a1a1a';
+      ctx.ellipse(wx, 2, 9, 9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#111';
       ctx.fill();
-      ctx.strokeStyle = '#5f5f5f';
+      ctx.strokeStyle = '#8fd0ff';
       ctx.lineWidth = 2;
       ctx.stroke();
     });
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
 
+    // frame
     ctx.beginPath();
-    ctx.moveTo(-14, 2);
-    ctx.lineTo(0, -12);
-    ctx.lineTo(14, 2);
+    ctx.moveTo(-16, 2);
+    ctx.lineTo(0, -14);
+    ctx.lineTo(16, 2);
     ctx.closePath();
-    ctx.fillStyle = '#e0b030';
+    ctx.fillStyle = '#ffb733';
     ctx.fill();
-    ctx.strokeStyle = '#f5d060';
+    ctx.strokeStyle = '#ffe18a';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
+    // seat
     ctx.beginPath();
-    ctx.ellipse(-2, -15, 7, 4, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(-2, -17, 8, 4.5, 0.2, 0, Math.PI * 2);
     ctx.fillStyle = '#2d2d2d';
     ctx.fill();
 
+    // handlebar
     ctx.beginPath();
-    ctx.moveTo(10, -8);
-    ctx.lineTo(16, -14);
+    ctx.moveTo(12, -9);
+    ctx.lineTo(18, -16);
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#c0c0c0';
+    ctx.strokeStyle = '#c8e6ff';
     ctx.stroke();
 
+    // body
     ctx.beginPath();
-    ctx.ellipse(0, -22, 7, 9, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#3a6ea5';
+    ctx.ellipse(0, -25, 8, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#3a8ee0';
     ctx.fill();
-    ctx.strokeStyle = '#1f3a5e';
+    ctx.strokeStyle = '#8fd0ff';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    // head
     ctx.beginPath();
-    ctx.arc(0, -34, 7, 0, Math.PI * 2);
+    ctx.arc(0, -38, 8, 0, Math.PI * 2);
     ctx.fillStyle = '#f5d0a9';
     ctx.fill();
     ctx.strokeStyle = '#b0845c';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    // helmet
     ctx.beginPath();
-    ctx.ellipse(0, -38, 8, 6, 0, Math.PI, Math.PI * 2);
-    ctx.fillStyle = '#c44f1e';
+    ctx.ellipse(0, -42, 9, 7, 0, Math.PI, Math.PI * 2);
+    ctx.fillStyle = '#ff5a36';
     ctx.fill();
+    ctx.strokeStyle = '#ffb08a';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
+    // arm
     ctx.beginPath();
-    ctx.moveTo(4, -28);
-    ctx.lineTo(13, -15);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#3a6ea5';
+    ctx.moveTo(4, -31);
+    ctx.lineTo(15, -17);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#3a8ee0';
+    ctx.stroke();
+
+    // legs
+    ctx.beginPath();
+    ctx.moveTo(-3, -22);
+    ctx.lineTo(-11, -9);
+    ctx.lineTo(-16, 2);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#2a5a8a';
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(-3, -20);
-    ctx.lineTo(-10, -8);
-    ctx.lineTo(-14, 2);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#2a4a6a';
+    ctx.moveTo(3, -22);
+    ctx.lineTo(9, -9);
+    ctx.lineTo(16, 2);
     ctx.stroke();
 
+    // backpack
     ctx.beginPath();
-    ctx.moveTo(3, -20);
-    ctx.lineTo(8, -8);
-    ctx.lineTo(14, 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(-7, -26, 5, 7, -0.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#205020';
+    ctx.ellipse(-8, -29, 5.5, 7.5, -0.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#1f6b3a';
     ctx.fill();
+    ctx.strokeStyle = '#4dab6d';
+    ctx.lineWidth = 1;
+    ctx.stroke();
 
     ctx.restore();
   }
