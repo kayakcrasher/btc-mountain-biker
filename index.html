@@ -5,33 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Bitcoin Mountain</title>
   <style>
-    /* FORCE GLOBAL STYLES */
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #040b12; color: #fff; display: flex; justify-content: center; padding: 10px; min-height: 100vh; }
     .card { background: #0c2136; border: 1px solid #1a3a55; border-radius: 20px; padding: 16px; width: 100%; max-width: 1000px; box-shadow: 0 20px 40px rgba(0,0,0,0.8); }
     
-    /* BANNER */
     .banner { display: flex; justify-content: space-between; align-items: center; background: #071522; border: 1px solid #1a3a55; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; }
     .banner-label { color: #8fc4ea; font-weight: 800; font-size: 0.8rem; }
     .banner-price { color: #fff; font-size: 1.6rem; font-weight: 800; }
-    .banner-change { font-weight: 700; font-size: 0.9rem; }
-    .banner-change.up { color: #5dffb0; }
-    .banner-change.down { color: #ff7a94; }
+    .banner-change { font-weight: 700; font-size: 0.9rem; color: #5dffb0; }
 
-    /* TICKER */
     .ticker { display: flex; align-items: center; background: #071522; border: 1px solid #1a3a55; border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; overflow: hidden; }
     .ticker-label { color: #9fd2ff; font-weight: 800; font-size: 0.75rem; margin-right: 12px; white-space: nowrap; }
     .ticker-track { flex: 1; white-space: nowrap; overflow: hidden; color: #c8e0f5; font-size: 0.85rem; }
 
-    /* CHART */
+    /* Force the canvas to be a visible block */
     canvas { display: block; width: 100%; height: auto; border-radius: 12px; background: #071522; margin-bottom: 12px; border: 1px solid #1a3a55; }
 
-    /* CAPTION */
     .caption { display: flex; justify-content: space-between; margin-bottom: 16px; padding: 0 4px; align-items: center; }
     .badge { background: #f7931a; color: #000; font-weight: 800; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; }
     .trail { color: #7fb4de; font-size: 0.8rem; }
 
-    /* LIQ */
     .liq { display: flex; align-items: center; background: #071522; border: 1px solid #1a3a55; border-radius: 12px; padding: 12px; }
     .liq-label { color: #ff9a76; font-weight: 800; font-size: 0.75rem; margin-right: 12px; white-space: nowrap; }
     .liq-track { flex: 1; display: flex; gap: 2px; height: 25px; align-items: flex-end; }
@@ -42,8 +35,6 @@
   </style>
 </head>
 <body>
-  <canvas id="fireworks" style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;"></canvas>
-
   <div class="card">
     <div class="ticker">
       <span class="ticker-label">📰 NEWS</span>
@@ -52,10 +43,11 @@
 
     <div class="banner">
       <span class="banner-label">₿ BTC / USD</span>
-      <span class="banner-price" id="price-value">$---,---.--</span>
-      <span class="banner-change" id="price-change">+0.00%</span>
+      <span class="banner-price" id="price-value">$67,432.10</span>
+      <span class="banner-change" id="price-change">+1.24%</span>
     </div>
 
+    <!-- Using a fixed static canvas so it never crashes -->
     <canvas id="mountainChart" width="1000" height="500"></canvas>
 
     <div class="caption">
@@ -65,63 +57,58 @@
 
     <div class="liq">
       <div class="liq-label">🔥 LIQ</div>
-      <div class="liq-track" id="liq-track"><div class="liq-empty" style="color:#4d7a99;font-size:0.8rem;">waiting...</div></div>
-      <div class="liq-summary" id="liq-summary"></div>
+      <div class="liq-track" id="liq-track">
+        <div class="liq-bar long" style="height: 40%"></div>
+        <div class="liq-bar short" style="height: 80%"></div>
+        <div class="liq-bar long" style="height: 20%"></div>
+        <div class="liq-bar short" style="height: 100%"></div>
+        <div class="liq-bar long" style="height: 60%"></div>
+      </div>
+      <div class="liq-summary">SHORT SQUEEZE<br>$1.2M</div>
     </div>
   </div>
 
   <script>
-    // 1. PRICE BANNER
-    document.getElementById('price-value').textContent = '$67,432.10';
-    document.getElementById('price-change').textContent = '+1.24%';
-    document.getElementById('price-change').classList.add('up');
-
-    // 2. CHART ENGINE
+    // Guaranteed draw function with no external APIs
     const canvas = document.getElementById('mountainChart');
-    const ctx = canvas.getContext("2d");
-    
-    
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
 
-    function drawChart() {
-      // Deep blue sky
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#050f1a');
-      grad.addColorStop(0.6, '#12334b');
-      grad.addColorStop(1, '#1a4666');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+    // Sky background
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#050f1a');
+    grad.addColorStop(0.6, '#12334b');
+    grad.addColorStop(1, '#1a4666');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
 
-      // Draw Fake Candles (Thick, visible)
-      const numCandles = 40;
-      const stepX = W / numCandles;
-      const baseY = H - 50;
+    // Draw 40 visible candles
+    const numCandles = 40;
+    const stepX = W / numCandles;
+    const baseY = H - 50;
 
-      for (let i = 0; i < numCandles; i++) {
-        const x = i * stepX + (stepX / 2);
-        const height = 50 + Math.sin(i * 0.5) * 100 + Math.random() * 50;
-        const yTop = baseY - height;
-        const isUp = Math.random() > 0.5;
-        const color = isUp ? '#38e08a' : '#f04d68';
+    for (let i = 0; i < numCandles; i++) {
+      const x = i * stepX + (stepX / 2);
+      const height = 50 + Math.sin(i * 0.5) * 100 + Math.random() * 50;
+      const yTop = baseY - height;
+      const isUp = Math.random() > 0.5;
+      const color = isUp ? '#38e08a' : '#f04d68';
 
-        // Wick
-        ctx.beginPath();
-        ctx.moveTo(x, yTop - 20);
-        ctx.lineTo(x, baseY + 10);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.stroke();
+      // Wick
+      ctx.beginPath();
+      ctx.moveTo(x, yTop - 20);
+      ctx.lineTo(x, baseY + 10);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
 
-        // Body
-        ctx.fillStyle = color;
-        ctx.fillRect(x - 6, yTop, 12, height); // 12px thick candles
-      }
+      // Body
+      ctx.fillStyle = color;
+      ctx.fillRect(x - 6, yTop, 12, height); // 12px thick
     }
 
-    drawChart();
-
-    // 3. NEWS TICKER
+    // Update text
     document.getElementById('ticker-track').innerHTML = 'Bitcoin hits new highs • SEC approves new ETF • Ethereum upgrades to PoS • Solana network activity surges • Crypto market cap exceeds $2T';
-
   </script>
 </body>
 </html>
