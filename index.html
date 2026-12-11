@@ -9,16 +9,17 @@
     body { background: #040b12; color: #fff; display: flex; justify-content: center; padding: 10px; min-height: 100vh; }
     .card { background: #0c2136; border: 1px solid #1a3a55; border-radius: 20px; padding: 16px; width: 100%; max-width: 1000px; box-shadow: 0 20px 40px rgba(0,0,0,0.8); }
     
-    .banner { display: flex; justify-content: space-between; align-items: center; background: #071522; border: 1px solid #1a3a55; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; }
-    .banner-label { color: #8fc4ea; font-weight: 800; font-size: 0.8rem; }
-    .banner-price { color: #fff; font-size: 1.6rem; font-weight: 800; }
-    .banner-change { font-weight: 700; font-size: 0.9rem; color: #5dffb0; }
-
     .ticker { display: flex; align-items: center; background: #071522; border: 1px solid #1a3a55; border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; overflow: hidden; }
     .ticker-label { color: #9fd2ff; font-weight: 800; font-size: 0.75rem; margin-right: 12px; white-space: nowrap; }
     .ticker-track { flex: 1; white-space: nowrap; overflow: hidden; color: #c8e0f5; font-size: 0.85rem; }
 
-    /* Force the canvas to be a visible block */
+    .banner { display: flex; justify-content: space-between; align-items: center; background: #071522; border: 1px solid #1a3a55; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; }
+    .banner-label { color: #8fc4ea; font-weight: 800; font-size: 0.8rem; }
+    .banner-price { color: #fff; font-size: 1.6rem; font-weight: 800; }
+    .banner-change { font-weight: 700; font-size: 0.9rem; }
+    .banner-change.up { color: #5dffb0; }
+    .banner-change.down { color: #ff7a94; }
+
     canvas { display: block; width: 100%; height: auto; border-radius: 12px; background: #071522; margin-bottom: 12px; border: 1px solid #1a3a55; }
 
     .caption { display: flex; justify-content: space-between; margin-bottom: 16px; padding: 0 4px; align-items: center; }
@@ -35,6 +36,8 @@
   </style>
 </head>
 <body>
+  <canvas id="fireworksOverlay" style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;"></canvas>
+
   <div class="card">
     <div class="ticker">
       <span class="ticker-label">📰 NEWS</span>
@@ -43,11 +46,10 @@
 
     <div class="banner">
       <span class="banner-label">₿ BTC / USD</span>
-      <span class="banner-price" id="price-value">$67,432.10</span>
-      <span class="banner-change" id="price-change">+1.24%</span>
+      <span class="banner-price" id="price-value">$---,---.--</span>
+      <span class="banner-change" id="price-change">+0.00%</span>
     </div>
 
-    <!-- Using a fixed static canvas so it never crashes -->
     <canvas id="mountainChart" width="1000" height="500"></canvas>
 
     <div class="caption">
@@ -57,58 +59,217 @@
 
     <div class="liq">
       <div class="liq-label">🔥 LIQ</div>
-      <div class="liq-track" id="liq-track">
-        <div class="liq-bar long" style="height: 40%"></div>
-        <div class="liq-bar short" style="height: 80%"></div>
-        <div class="liq-bar long" style="height: 20%"></div>
-        <div class="liq-bar short" style="height: 100%"></div>
-        <div class="liq-bar long" style="height: 60%"></div>
-      </div>
-      <div class="liq-summary">SHORT SQUEEZE<br>$1.2M</div>
+      <div class="liq-track" id="liq-track"><div class="liq-empty" style="color:#4d7a99;font-size:0.8rem;">waiting...</div></div>
+      <div class="liq-summary" id="liq-summary"></div>
     </div>
   </div>
 
   <script>
-    // Guaranteed draw function with no external APIs
+    // --- 1. CHART ENGINE & REAL DATA ---
     const canvas = document.getElementById('mountainChart');
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
-
-    // Sky background
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#050f1a');
-    grad.addColorStop(0.6, '#12334b');
-    grad.addColorStop(1, '#1a4666');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Draw 40 visible candles
-    const numCandles = 40;
-    const stepX = W / numCandles;
+    const marginX = 30;
     const baseY = H - 50;
+    const peakHeight = H * 0.75;
 
-    for (let i = 0; i < numCandles; i++) {
-      const x = i * stepX + (stepX / 2);
-      const height = 50 + Math.sin(i * 0.5) * 100 + Math.random() * 50;
-      const yTop = baseY - height;
-      const isUp = Math.random() > 0.5;
-      const color = isUp ? '#38e08a' : '#f04d68';
+    let candles = [];
+    let dataReady = false;
+    let bikerProgress = 0;
+    let dir = 1;
+    let priceMin = null, priceMax = null;
+    const RANGE_PAD = 0.004;
 
-      // Wick
-      ctx.beginPath();
-      ctx.moveTo(x, yTop - 20);
-      ctx.lineTo(x, baseY + 10);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.stroke();
+    const BINANCE_BASES = [
+      'https://data-api.binance.vision',
+      'https://api.binance.com',
+      'https://api1.binance.com',
+      'https://api-gcp.binance.com',
+      'https://api.binance.us'
+    ];
 
-      // Body
-      ctx.fillStyle = color;
-      ctx.fillRect(x - 6, yTop, 12, height); // 12px thick
+    function mockCandles() {
+      const n = 40, base = 67000, out = [];
+      for (let i = 0; i < n; i++) {
+        const drift = Math.sin(i * 0.4) * 0.008 + Math.cos(i * 0.17) * 0.004;
+        const o = base * (1 + drift);
+        const c = base * (1 + drift + Math.sin(i * 0.9) * 0.002);
+        const hi = Math.max(o, c) * (1 + Math.abs(Math.sin(i * 1.3)) * 0.003);
+        const lo = Math.min(o, c) * (1 - Math.abs(Math.cos(i * 1.1)) * 0.003);
+        out.push({ o, h: hi, l: lo, c, t: i });
+      }
+      return out;
     }
 
-    // Update text
-    document.getElementById('ticker-track').innerHTML = 'Bitcoin hits new highs • SEC approves new ETF • Ethereum upgrades to PoS • Solana network activity surges • Crypto market cap exceeds $2T';
+    async function fetchBTCData() {
+      if (dataReady) return; // Only fetch once for simplicity
+      for (const base of BINANCE_BASES) {
+        try {
+          const url = `${base}/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=100`;
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error();
+          const json = await res.json();
+          candles = json.map(k => ({
+            o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]), t: k[0]
+          }));
+          break; // Success!
+        } catch (e) { /* try next */ }
+      }
+      
+      if (!candles.length) candles = mockCandles(); // Fallback
+      
+      // Update Price Banner
+      const last = candles[candles.length - 1];
+      const first = candles[0];
+      document.getElementById('price-value').textContent = '$' + last.c.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      const pct = ((last.c - first.o) / first.o) * 100;
+      const changeEl = document.getElementById('price-change');
+      changeEl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+      changeEl.className = 'banner-change ' + (pct >= 0 ? 'up' : 'down');
+
+      // Set range
+      priceMin = Math.min(...candles.map(c => c.l)) * 0.996;
+      priceMax = Math.max(...candles.map(c => c.h)) * 1.004;
+      
+      dataReady = true;
+      render();
+      animate();
+    }
+
+    function priceToY(p) {
+      const norm = (p - priceMin) / (priceMax - priceMin || 1);
+      return baseY - norm * peakHeight;
+    }
+
+    function draw() {
+      // Sky
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#050f1a'); grad.addColorStop(0.6, '#12334b'); grad.addColorStop(1, '#1a4666');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+      if (!candles.length) return;
+
+      const n = candles.length;
+      const stepX = (W - 2 * marginX) / (n - 1);
+
+      // Mountain Fill
+      ctx.beginPath();
+      ctx.moveTo(marginX, baseY + 5);
+      for (let i = 0; i < n; i++) ctx.lineTo(marginX + i * stepX, priceToY(candles[i].h));
+      ctx.lineTo(marginX + (n - 1) * stepX, baseY + 5);
+      ctx.closePath();
+      const bodyGrad = ctx.createLinearGradient(0, baseY - peakHeight, 0, baseY);
+      bodyGrad.addColorStop(0, '#3f7fa8'); bodyGrad.addColorStop(0.6, '#1f3a4b'); bodyGrad.addColorStop(1, '#0a2032');
+      ctx.fillStyle = bodyGrad; ctx.fill();
+
+      // Ridge Glow
+      ctx.save();
+      ctx.shadowColor = 'rgba(120, 200, 255, 0.9)'; ctx.shadowBlur = 10;
+      ctx.strokeStyle = '#9fd2ff'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = marginX + i * stepX, y = priceToY(candles[i].h);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Candles (12px thick, thick wicks)
+      const candleW = Math.max(6, stepX * 0.8);
+      for (let i = 0; i < n; i++) {
+        const c = candles[i], x = marginX + i * stepX;
+        const yH = priceToY(c.h), yL = priceToY(c.l), yO = priceToY(c.o), yC = priceToY(c.c);
+        const isUp = c.c >= c.o;
+        
+        // Wick
+        ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL);
+        ctx.strokeStyle = isUp ? 'rgba(160, 255, 200, 0.8)' : 'rgba(255, 170, 190, 0.8)';
+        ctx.lineWidth = 2; ctx.stroke();
+
+        // Body
+        const top = Math.min(yO, yC), bot = Math.max(yO, yC);
+        ctx.fillStyle = isUp ? '#38e08a' : '#f04d68';
+        ctx.fillRect(x - candleW / 2, top, candleW, Math.max(2, bot - top));
+      }
+
+      // Biker
+      if (pointsReady()) {
+        const t = bikerProgress;
+        const seg = t * (n - 1);
+        const idx = Math.min(n - 2, Math.floor(seg));
+        const frac = seg - idx;
+        const x = marginX + (idx + frac) * stepX;
+        const y = priceToY(candles[idx].h) + (priceToY(candles[idx + 1].h) - priceToY(candles[idx].h)) * frac;
+        const angle = Math.atan2(priceToY(candles[idx + 1].h) - priceToY(candles[idx].h), stepX);
+        
+        ctx.save();
+        ctx.translate(x, y - 10); // Lift above ridge
+        ctx.rotate(Math.max(-0.4, Math.min(0.4, angle * 0.6))); // Tilt
+
+        // Wheels
+        ctx.fillStyle = '#111'; ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(-12, 0, 7, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(12, 0, 7, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+        // Frame
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(0, -10); ctx.lineTo(12, 0); ctx.closePath();
+        ctx.fillStyle = '#ffb733'; ctx.fill();
+
+        // Rider Body
+        ctx.beginPath(); ctx.ellipse(0, -18, 5, 7, 0, 0, Math.PI*2);
+        ctx.fillStyle = '#3a8ee0'; ctx.fill();
+        
+        // Rider Head & Helmet
+        ctx.beginPath(); ctx.arc(0, -28, 5, 0, Math.PI*2); ctx.fillStyle = '#f5d0a9'; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, -31, 6, 4, 0, Math.PI, Math.PI*2); ctx.fillStyle = '#ff5a36'; ctx.fill();
+        
+        // Arms/Legs
+        ctx.beginPath(); ctx.moveTo(2, -22); ctx.lineTo(10, -10); ctx.strokeStyle = '#3a8ee0'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-2, -15); ctx.lineTo(-8, 0); ctx.strokeStyle = '#2a5a8a'; ctx.lineWidth = 3; ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function pointsReady() { return candles.length > 1; }
+
+    function render() { draw(); }
+
+    function animate() {
+      bikerProgress += 0.003 * dir;
+      if (bikerProgress >= 1) { bikerProgress = 1; dir = -1; }
+      if (bikerProgress <= 0) { bikerProgress = 0; dir = 1; }
+      render();
+      requestAnimationFrame(animate);
+    }
+
+    // --- 2. NEWS TICKER & LIQUIDATIONS ---
+    function loadNews() {
+      document.getElementById('ticker-track').innerHTML = 'Bitcoin hits new highs • SEC approves new ETF • Ethereum upgrades to PoS • Solana network activity surges • Crypto market cap exceeds $2T';
+    }
+
+    async function loadLiqs() {
+      try {
+        const res = await fetch('https://three.ws/api/coin/liquidations', { cache: 'no-store' });
+        const json = await res.json();
+        const liqs = json.liquidations || [];
+        if (liqs.length) {
+          document.getElementById('liq-track').innerHTML = liqs.slice(0, 20).map(l => {
+            const isLong = (l.side || '').toLowerCase() === 'long';
+            return `<div class="liq-bar ${isLong ? 'long' : 'short'}" style="height:${Math.max(10, (l.value / 1000000) * 100)}%"></div>`;
+          }).join('');
+          document.getElementById('liq-summary').innerHTML = 'LIVE LIQUIDATIONS<br>$' + (liqs.reduce((s, l) => s + l.value, 0) / 1000).toFixed(0) + 'k';
+        }
+      } catch(e) {
+        document.getElementById('liq-track').innerHTML = '<div class="liq-bar long" style="height:40%"></div><div class="liq-bar short" style="height:80%"></div><div class="liq-bar long" style="height:20%"></div>';
+        document.getElementById('liq-summary').innerHTML = 'MOCK DATA<br>$1.2M';
+      }
+    }
+
+    // Start
+    loadNews();
+    loadLiqs();
+    fetchBTCData();
   </script>
 </body>
 </html>
